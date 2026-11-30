@@ -1,9 +1,6 @@
-import { clamp } from "es-toolkit/math"
 import { omit } from "es-toolkit/object"
-import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
-import { modelCallOptions, modelProviderOptions, modelSettingsSchema } from "../ai"
-import { requireKey, sdkRequest } from "../utils"
+import { modelClient, modelGenerate, modelProviderOptions, modelSettingsSchema, webSearchFetch } from "../ai"
 import type { SearchProvider } from "./types"
 import { modelSearchResponse, searchInstructions } from "./utils"
 
@@ -31,38 +28,27 @@ const settingsSchema = modelSettingsSchema.extend({
 })
 
 export const openai = {
-  id: "openai",
+  id: "openai" as const,
   weight: 74,
   options: settingsSchema,
   run: async ({ settings, key, queries, signal, globals }) => {
-    const [{ createOpenAI }, { generateText }] = await Promise.all([import("@ai-sdk/openai"), import("ai")])
+    const { createOpenAI } = await import("@ai-sdk/openai")
     const { filters, user_location, reasoning, return_token_budget } = settings
     const client = createOpenAI({
-      apiKey: requireKey("openai", key),
-      ...(settings.baseUrl ? { baseURL: settings.baseUrl } : {}),
+      ...modelClient("openai", key, settings),
       ...(return_token_budget
         ? {
-            fetch: Object.assign(
-              (input: RequestInfo | URL, init?: RequestInit) => {
-                const body: unknown = JSON.parse(String(init?.body))
-                if (!(isRecord(body) && Array.isArray(body.tools))) throw new Error("invalid OpenAI SDK search request")
-                body.tools = body.tools.map((tool) =>
-                  isRecord(tool) && tool.type === "web_search" ? { ...tool, return_token_budget } : tool,
-                )
-                return fetch(input, { ...init, body: JSON.stringify(body) })
-              },
-              { preconnect: fetch.preconnect },
-            ),
+            fetch: webSearchFetch("invalid OpenAI SDK search request", (tool) => {
+              return { ...tool, return_token_budget }
+            }),
           }
         : {}),
     })
     const selectedModel = settings.model?.trim() || "gpt-5-mini"
-    const callOptions = await modelCallOptions(settings)
-    const result = await sdkRequest(signal, (abortSignal) =>
-      generateText({
-        ...callOptions,
+    return modelSearchResponse(
+      await modelGenerate(settings, signal, {
         model: client.responses(selectedModel),
-        system: searchInstructions(settings, clamp(globals.searchResults, 1, 100)),
+        system: searchInstructions(settings, globals.searchResults),
         prompt: queries[0],
         tools: {
           web_search: client.tools.webSearch({
@@ -107,9 +93,7 @@ export const openai = {
             includeWebSearchSources: true,
           },
         },
-        abortSignal,
       }),
     )
-    return modelSearchResponse(result)
   },
 } satisfies SearchProvider<z.output<typeof settingsSchema>>

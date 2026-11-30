@@ -1,18 +1,17 @@
 import { clamp } from "es-toolkit/math"
+import { apiJSON } from "../../shared/http"
 import { requireKey } from "../utils"
 import type { SearchProvider } from "./types"
-import { restSearch } from "./utils"
+import { searchResponse } from "./utils"
 
 export const serper = {
-  id: "serper",
+  id: "serper" as const,
   weight: 62,
-  run: restSearch<Record<string, unknown>>(
-    "https://google.serper.dev/search",
-    ({ settings, queries, globals }) => {
-      return { ...settings, q: queries[0], num: clamp(globals.searchResults, 1, 100) }
-    },
-    (key) => {
-      return { "X-API-Key": requireKey("serper", key) }
-    },
-  ),
+  run: async ({ settings, key, queries, signal, globals }) =>
+    searchResponse(
+      await apiJSON("https://google.serper.dev/search", signal, {
+        body: { ...settings, q: queries[0], num: clamp(globals.searchResults, 1, 100) },
+        headers: { "X-API-Key": requireKey("serper", key) },
+      }),
+    ),
 } satisfies SearchProvider

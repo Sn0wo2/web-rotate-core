@@ -1,5 +1,6 @@
 import get from "es-toolkit/compat/get"
 import { clamp } from "es-toolkit/math"
+import { pick } from "es-toolkit/object"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { apiJSON } from "../../shared/http"
 import { requireKey } from "../utils"
@@ -7,7 +8,7 @@ import type { SearchProvider } from "./types"
 import { answerResponse, searchResponse } from "./utils"
 
 export const you = {
-  id: "you",
+  id: "you" as const,
   weight: 74,
   run: async ({ settings, key, queries, signal, globals }) => {
     const { api, ...searchSettings } = settings
@@ -16,10 +17,7 @@ export const you = {
         label: "you",
         body: {
           query: queries[0],
-          ...(searchSettings.freshness !== undefined ? { freshness: searchSettings.freshness } : {}),
-          ...(searchSettings.country !== undefined ? { country: searchSettings.country } : {}),
-          ...(searchSettings.language !== undefined ? { language: searchSettings.language } : {}),
-          ...(searchSettings.domains !== undefined ? { domains: searchSettings.domains } : {}),
+          ...pick(searchSettings, ["freshness", "country", "language", "domains"]),
         },
         headers: { "X-API-Key": requireKey("you", key) },
       })

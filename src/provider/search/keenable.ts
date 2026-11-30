@@ -1,11 +1,11 @@
 import { clamp } from "es-toolkit/math"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
-import { sdkRequest } from "../utils"
+import { sdkRequest } from "../../shared/http"
 import type { SearchProvider } from "./types"
 import { searchResponse } from "./utils"
 
 export const keenable = {
-  id: "keenable",
+  id: "keenable" as const,
   weight: 60,
   keyless: true,
   run: async ({ settings, key, queries, signal, globals }) => {

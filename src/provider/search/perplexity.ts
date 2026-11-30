@@ -15,7 +15,7 @@ const settingsSchema = z.looseObject({
   max_tokens_per_page: z.number().optional(),
 })
 export const perplexity = {
-  id: "perplexity",
+  id: "perplexity" as const,
   weight: 80,
   batchSize: Infinity,
   options: settingsSchema,
@@ -43,7 +43,7 @@ export const perplexity = {
           ]
           return answerResponse(payload, sources, get(payload, "choices.0.message.content"))
         },
-        { concurrency: clamp(globals.concurrency, 1, 16), signal },
+        { concurrency: globals.concurrency, signal },
       )
       const answers = responses.flatMap((response) => (response.answer ? [response.answer] : []))
       const citations = responses.flatMap((response) => response.citations ?? [])

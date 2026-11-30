@@ -1,15 +1,14 @@
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
-import { stringValue } from "../../shared/config"
 import { apiJSON } from "../../shared/http"
-import { requireKey } from "../utils"
+import { requireKey, stringValue } from "../utils"
 import type { SearchProvider } from "./types"
 import { searchResponse } from "./utils"
 
 const settingsSchema = z.looseObject({ zone: z.string().optional() })
 
 export const brightdata = {
-  id: "brightdata",
+  id: "brightdata" as const,
   weight: 50,
   options: settingsSchema,
   run: async ({ settings, key, queries, signal }) => {
@@ -19,13 +18,8 @@ export const brightdata = {
     searchURL.searchParams.set("q", queries[0])
     searchURL.searchParams.set("brd_json", "1")
     const payload = await apiJSON("https://api.brightdata.com/request", signal, {
-      headers: { Authorization: `Bearer ${requireKey("brightdata", key)}` },
-      body: {
-        ...options,
-        zone,
-        url: searchURL.toString(),
-        format: "json",
-      },
+      key: requireKey("brightdata", key),
+      body: { ...options, zone, url: searchURL.toString(), format: "json" },
     })
     let source = payload
     if (isRecord(source) && typeof source.body === "string") {
@@ -35,15 +29,15 @@ export const brightdata = {
     }
     return searchResponse(
       payload,
-      !(isRecord(source) && Array.isArray(source.organic))
-        ? []
-        : source.organic.filter(isRecord).map((item) => {
+      isRecord(source) && Array.isArray(source.organic)
+        ? source.organic.filter(isRecord).map((item) => {
             return {
               url: stringValue(item.link) ?? stringValue(item.url),
               title: stringValue(item.title),
               description: stringValue(item.desc) ?? stringValue(item.description) ?? stringValue(item.snippet),
             }
-          }),
+          })
+        : [],
     )
   },
 } satisfies SearchProvider<z.output<typeof settingsSchema>>

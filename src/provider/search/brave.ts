@@ -2,25 +2,23 @@ import get from "es-toolkit/compat/get"
 import { clamp } from "es-toolkit/math"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
-import { stringValue } from "../../shared/config"
 import { apiJSON, checkedResponseText, timedSignal, USER_AGENT } from "../../shared/http"
-import { requireKey, urlParams } from "../utils"
+import { requireKey, stringValue, urlParams } from "../utils"
 import type { SearchProvider } from "./types"
 import { answerResponse, searchResponse } from "./utils"
 
 const settingsSchema = z.looseObject({ api: z.string().optional() })
+const CITATION_TAGS = /<citation>([\s\S]*?)<\/citation>/g
 
 export const brave = {
-  id: "brave",
+  id: "brave" as const,
   weight: 75,
   options: settingsSchema,
   run: async ({ settings, key, queries, signal, globals }) => {
     const token = requireKey("brave", key)
     const { api, ...rest } = settings
     if (api === "answer") {
-      const endpoint = "https://api.search.brave.com/res/v1/chat/completions"
-      const model = typeof rest.model === "string" ? rest.model : "brave"
-      const response = await fetch(endpoint, {
+      const response = await fetch("https://api.search.brave.com/res/v1/chat/completions", {
         method: "POST",
         headers: {
           Accept: "text/event-stream",
@@ -29,7 +27,7 @@ export const brave = {
           "X-Subscription-Token": token,
         },
         body: JSON.stringify({
-          model,
+          model: typeof rest.model === "string" ? rest.model : "brave",
           messages: [{ role: "user", content: queries[0] }],
           stream: true,
           enable_citations: true,
@@ -69,7 +67,7 @@ export const brave = {
       parser.feed(`${body}\n\n`)
 
       const sources: Record<string, unknown>[] = []
-      for (const match of answerText.matchAll(/<citation>([\s\S]*?)<\/citation>/g)) {
+      for (const match of answerText.matchAll(CITATION_TAGS)) {
         try {
           const citation: unknown = JSON.parse(match[1] ?? "")
           if (isRecord(citation) && typeof citation.url === "string") {
@@ -80,50 +78,40 @@ export const brave = {
           }
         } catch {}
       }
-      const answer = answerText.replace(/<citation>([\s\S]*?)<\/citation>/g, "").trim()
-      return answerResponse({ choices: [{ message: { content: answerText } }] }, sources, answer)
+      const answer = answerText.replace(CITATION_TAGS, "").trim()
+      return answerResponse(undefined, sources, answer)
     }
     const payload = await apiJSON(
-      (() => {
-        if (api === "web") {
-          const endpoint = urlParams(new URL("https://api.search.brave.com/res/v1/web/search"), {
+      (api === "web"
+        ? urlParams(new URL("https://api.search.brave.com/res/v1/web/search"), {
             extra_snippets: true,
             ...rest,
+            count: clamp(globals.searchResults, 1, 20),
+            result_filter: "web",
+            q: queries[0],
           })
-          endpoint.searchParams.set("count", String(clamp(globals.searchResults, 1, 20)))
-          endpoint.searchParams.set("result_filter", "web")
-          endpoint.searchParams.set("q", queries[0])
-          return endpoint.toString()
-        }
-        const endpoint = urlParams(new URL("https://api.search.brave.com/res/v1/llm/context"), {
-          maximum_number_of_urls: clamp(globals.searchResults, 1, 50),
-          maximum_number_of_tokens: 1024,
-          maximum_number_of_tokens_per_url: 512,
-          maximum_number_of_snippets: 16,
-          maximum_number_of_snippets_per_url: 2,
-          context_threshold_mode: "balanced",
-          enable_source_metadata: false,
-          ...rest,
-        })
-        endpoint.searchParams.set("count", String(clamp(globals.searchResults, 1, 50)))
-        endpoint.searchParams.set("q", queries[0])
-        return endpoint.toString()
-      })(),
+        : urlParams(new URL("https://api.search.brave.com/res/v1/llm/context"), {
+            maximum_number_of_urls: clamp(globals.searchResults, 1, 50),
+            maximum_number_of_tokens: 1024,
+            maximum_number_of_tokens_per_url: 512,
+            maximum_number_of_snippets: 16,
+            maximum_number_of_snippets_per_url: 2,
+            context_threshold_mode: "balanced",
+            enable_source_metadata: false,
+            ...rest,
+            count: clamp(globals.searchResults, 1, 50),
+            q: queries[0],
+          })
+      ).toString(),
       signal,
-      {
-        headers: {
-          Accept: "application/json",
-          "X-Subscription-Token": token,
-        },
-      },
+      { headers: { "X-Subscription-Token": token } },
     )
-    const grounding = isRecord(payload) && isRecord(payload.grounding) ? payload.grounding : undefined
+    const grounding: unknown = get(payload, "grounding.generic")
     return searchResponse(
       payload,
-      grounding && Array.isArray(grounding.generic)
-        ? grounding.generic.filter(isRecord).map((item) => {
-            const sources = isRecord(payload) && isRecord(payload.sources) ? payload.sources : {}
-            const meta = sources[stringValue(item.url) ?? ""]
+      Array.isArray(grounding)
+        ? grounding.filter(isRecord).map((item) => {
+            const meta = get(payload, ["sources", stringValue(item.url) ?? ""])
             return {
               ...item,
               publish_date: stringValue(get(meta, "age.3")) ?? stringValue(get(meta, "age.1")),

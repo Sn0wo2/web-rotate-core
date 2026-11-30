@@ -3,9 +3,8 @@ import { clamp } from "es-toolkit/math"
 import { pick } from "es-toolkit/object"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
-import { stringValue } from "../../shared/config"
 import { apiJSON } from "../../shared/http"
-import { requireKey, urlParams } from "../utils"
+import { requireKey, stringValue, urlParams } from "../utils"
 import type { SearchProvider, SearchResult } from "./types"
 import { answerResponse, searchResponse } from "./utils"
 
@@ -15,7 +14,7 @@ const settingsSchema = z.looseObject({
 })
 
 export const jina = {
-  id: "jina",
+  id: "jina" as const,
   weight: 58,
   options: settingsSchema,
   run: async ({ settings, key, queries, signal, globals }) => {
@@ -35,7 +34,7 @@ export const jina = {
       ])
       const payload = await apiJSON("https://deepsearch.jina.ai/v1/chat/completions", signal, {
         key: token,
-        headers: headers ?? {},
+        headers,
         body: {
           model: "jina-deepsearch-v1",
           ...answerOptions,
@@ -62,8 +61,8 @@ export const jina = {
       q: queries[0],
     })
     const payload = await apiJSON(endpoint.toString(), signal, {
+      key: token,
       headers: {
-        Authorization: `Bearer ${token}`,
         "X-Respond-With": "no-content",
         ...headers,
         ...(globals.cacheWindowSeconds === 0

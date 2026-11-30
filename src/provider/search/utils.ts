@@ -1,14 +1,12 @@
 import { compact } from "es-toolkit/array"
+import { clamp } from "es-toolkit/math"
 import { pick } from "es-toolkit/object"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
-import type { Globals } from "../../shared/config"
-import { stringValue } from "../../shared/config"
-import { apiJSON, webURL } from "../../shared/http"
-import type { URLList } from "../../shared/types"
+import { webURL } from "../../shared/http"
 import type { ModelResult } from "../ai"
 import { modelMetadata } from "../ai"
-import { firstList, responseMetadata } from "../utils"
-import type { SearchProvider, SearchResponse, SearchResult } from "./types"
+import { firstList, responseMetadata, stringValue } from "../utils"
+import type { SearchResponse, SearchResult } from "./types"
 
 const URL_KEYS = ["url", "link", "pageUrl", "page_url"] as const
 const TITLE_KEYS = ["title", "name"] as const
@@ -51,7 +49,7 @@ const CONSUMED_KEYS = new Set<string>([
   ...PUBLISHED_KEYS,
   ...UPDATED_KEYS,
 ])
-function parseTimestamp(value: unknown): number | undefined {
+function parseTimestamp(value: unknown) {
   if (typeof value === "string") {
     const trimmed = value.trim()
     if (!trimmed) return undefined
@@ -70,7 +68,7 @@ function parseTimestamp(value: unknown): number | undefined {
 function normalizeResults(payload: unknown): SearchResult[] {
   return firstList(payload)
     .filter(isRecord)
-    .flatMap((item): SearchResult[] => {
+    .flatMap((item) => {
       const url = URL_KEYS.map((key) => stringValue(item[key])).find((value) => value != null)
       if (!(url && webURL(url))) return []
       const title = TITLE_KEYS.map((key) => stringValue(item[key])).find((value) => value != null)
@@ -118,7 +116,7 @@ export function searchResponse(payload: unknown, results?: unknown, answer?: str
   }
 }
 
-export function responseOutputs(payload: unknown): { answers: string[]; sources: Record<string, unknown>[] } {
+export function responseOutputs(payload: unknown) {
   const answers: string[] = []
   const sources: Record<string, unknown>[] = []
   const output = isRecord(payload) && Array.isArray(payload.output) ? payload.output : []
@@ -142,13 +140,13 @@ export function responseOutputs(payload: unknown): { answers: string[]; sources:
 
 export function searchInstructions(
   settings: { api?: string | undefined; instructions?: string | undefined },
-  count: number,
+  searchResults: number,
 ) {
   return (
     settings.instructions?.trim() ||
     (settings.api === "answer"
       ? "Search the web and answer the question using reliable sources. Include inline citations for factual claims."
-      : `Search the web. Return at most ${count} concise factual snippets, one per line with an inline citation. Do not write a long-form answer.`)
+      : `Search the web. Return at most ${clamp(searchResults, 1, 100)} concise factual snippets, one per line with an inline citation. Do not write a long-form answer.`)
   )
 }
 
@@ -237,20 +235,5 @@ export function answerResponse(payload: unknown, results?: unknown, answer?: unk
   return {
     ...response,
     citations: response.results.map((result) => pick(result, ["url", "title"])),
-  }
-}
-
-export function restSearch<S>(
-  url: string,
-  body: (input: { settings: S; queries: URLList; globals: Globals }) => unknown,
-  headers: (key: string | undefined) => Record<string, string>,
-  select?: (payload: unknown) => unknown,
-): SearchProvider<S>["run"] {
-  return async ({ settings, queries, signal, globals, key }) => {
-    const payload = await apiJSON(url, signal, {
-      body: body({ settings, queries, globals }),
-      headers: headers(key),
-    })
-    return searchResponse(payload, select?.(payload))
   }
 }

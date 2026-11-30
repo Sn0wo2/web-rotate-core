@@ -1,9 +1,8 @@
 import { clamp } from "es-toolkit/math"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
-import { stringValue } from "../../shared/config"
 import { apiBase, apiJSON, HTTPError } from "../../shared/http"
-import { urlParams } from "../utils"
+import { stringValue, urlParams } from "../utils"
 import type { SearchProvider } from "./types"
 import { searchResponse } from "./utils"
 
@@ -13,7 +12,7 @@ const settingsSchema = z.looseObject({
 })
 
 export const searxng = {
-  id: "searxng",
+  id: "searxng" as const,
   weight: 61,
   keyless: true,
   options: settingsSchema,
@@ -30,10 +29,8 @@ export const searxng = {
     try {
       payload = await apiJSON(endpoint.toString(), signal, {
         label: "searxng",
-        headers: {
-          ...(key ? { Authorization: `Bearer ${key}` } : {}),
-          ...headers,
-        },
+        key,
+        headers,
       })
     } catch (error) {
       if (error instanceof HTTPError && error.status === 403)

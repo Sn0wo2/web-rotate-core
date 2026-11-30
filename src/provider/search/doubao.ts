@@ -1,9 +1,9 @@
+import get from "es-toolkit/compat/get"
 import { clamp } from "es-toolkit/math"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
-import { stringValue } from "../../shared/config"
 import { apiBase, apiJSON } from "../../shared/http"
-import { requireKey } from "../utils"
+import { requireKey, stringValue } from "../utils"
 import type { SearchProvider } from "./types"
 import { answerResponse, responseOutputs, searchResponse } from "./utils"
 
@@ -14,7 +14,7 @@ const settingsSchema = z.looseObject({
 })
 
 export const doubao = {
-  id: "doubao",
+  id: "doubao" as const,
   weight: 54,
   options: settingsSchema,
   run: async ({ settings, key, queries, signal, globals }) => {
@@ -38,6 +38,7 @@ export const doubao = {
       return answerResponse({ answer, response: payload }, sources, answer)
     }
     const payload = await apiJSON("https://open.feedcoopapi.com/search_api/web_search", signal, {
+      key,
       body: {
         SearchType: "web",
         NeedSummary: true,
@@ -45,10 +46,8 @@ export const doubao = {
         Query: queries[0],
         Count: clamp(globals.searchResults, 1, 100),
       },
-      headers: key ? { Authorization: `Bearer ${key}` } : {},
     })
-    const result = isRecord(payload) ? payload.Result : undefined
-    const rows = isRecord(result) ? result.WebResults : undefined
+    const rows: unknown = get(payload, "Result.WebResults")
     const results = (Array.isArray(rows) ? rows : []).filter(isRecord).map((item) => {
       return {
         url: stringValue(item.Url),

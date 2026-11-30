@@ -9,7 +9,7 @@ import { searchResponse } from "./utils"
 const settingsSchema = z.looseObject({ actorId: z.string().optional() })
 
 export const apify = {
-  id: "apify",
+  id: "apify" as const,
   weight: 55,
   options: settingsSchema,
   run: async ({ settings, key, queries, signal, globals }) => {

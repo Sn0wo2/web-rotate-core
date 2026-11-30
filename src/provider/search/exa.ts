@@ -2,8 +2,9 @@ import { clamp } from "es-toolkit/math"
 import { pick } from "es-toolkit/object"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
+import { sdkRequest } from "../../shared/http"
 import { mcpCall } from "../mcp"
-import { requireKey, sdkRequest } from "../utils"
+import { requireKey } from "../utils"
 import type { SearchProvider } from "./types"
 import { answerResponse, searchResponse } from "./utils"
 
@@ -18,7 +19,7 @@ const CONTENT_LINE = /^(?:Highlights|Text):\s*([\s\S]*)$/m
 const PUBLISHED_LINE = /^Published:\s*(.+)$/m
 
 export const exa = {
-  id: "exa",
+  id: "exa" as const,
   weight: 80,
   keyless: true,
   keylessEnabled: (settings) => settings.api !== "answer",

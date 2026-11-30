@@ -1,4 +1,5 @@
 import { clamp } from "es-toolkit/math"
+import { mapKeys } from "es-toolkit/object"
 import { snakeCase } from "es-toolkit/string"
 import { apiJSON, REQUEST_TIMEOUT_MS } from "../../shared/http"
 import { mcpJSON } from "../mcp"
@@ -7,7 +8,7 @@ import type { SearchProvider } from "./types"
 import { answerResponse, searchResponse } from "./utils"
 
 export const tavily = {
-  id: "tavily",
+  id: "tavily" as const,
   weight: 67,
   keyless: true,
   keylessEnabled: (settings) => settings.api !== "answer",
@@ -28,9 +29,16 @@ export const tavily = {
       )
       return searchResponse(payload)
     }
-    const { timeout, sessionId, humanId, clientName, maxAgeHours, maxHours, ...options } = providerSettings
-    const requestOptions = Object.fromEntries(Object.entries(options).map(([name, value]) => [snakeCase(name), value]))
-    const resolvedClientName = clientName === undefined ? "web-rotate-core" : clientName
+    const {
+      timeout,
+      sessionId,
+      humanId,
+      clientName = "web-rotate-core",
+      maxAgeHours,
+      maxHours,
+      ...options
+    } = providerSettings
+    const requestOptions = mapKeys(options, (_, name) => snakeCase(name))
     const payload = await apiJSON("https://api.tavily.com/search", signal, {
       key,
       body: {
@@ -42,11 +50,7 @@ export const tavily = {
         auto_parameters: false,
         topic: "general",
         max_results: clamp(globals.searchResults, 1, 20),
-        ...(maxAgeHours !== undefined || maxHours !== undefined
-          ? {
-              max_age_hours: maxAgeHours != null ? maxAgeHours : maxHours,
-            }
-          : {}),
+        ...(maxAgeHours !== undefined || maxHours !== undefined ? { max_age_hours: maxAgeHours ?? maxHours } : {}),
         ...requestOptions,
       },
       headers: {
@@ -56,7 +60,7 @@ export const tavily = {
               "X-Tavily-Access-Mode": "keyless",
               "X-Client-Source": "tavily-js-keyless",
             }),
-        ...(resolvedClientName ? { "X-Client-Name": String(resolvedClientName) } : {}),
+        ...(clientName ? { "X-Client-Name": String(clientName) } : {}),
         ...(sessionId ? { "X-Session-Id": String(sessionId) } : {}),
         ...(humanId ? { "X-Human-Id": String(humanId) } : {}),
       },

@@ -9,7 +9,7 @@ import { searchResponse } from "./utils"
 const settingsSchema = z.looseObject({ keyless: z.boolean().optional() })
 
 export const firecrawl = {
-  id: "firecrawl",
+  id: "firecrawl" as const,
   weight: 73,
   keyless: true,
   keylessEnabled: (settings) => settings.keyless !== false,

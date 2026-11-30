@@ -6,7 +6,7 @@ import type { SearchProvider } from "./types"
 import { answerResponse, searchResponse } from "./utils"
 
 export const linkup = {
-  id: "linkup",
+  id: "linkup" as const,
   weight: 68,
   run: async ({ settings, key, queries, signal, globals }) => {
     const {
@@ -35,28 +35,16 @@ export const linkup = {
         q: queries[0],
         ...(includeDomains ? { includeDomains } : {}),
         ...(excludeDomains ? { excludeDomains } : {}),
-        ...(fromDate !== undefined
-          ? {
-              fromDate: fromDate instanceof Date ? fromDate.toISOString().slice(0, 10) : fromDate,
-            }
-          : {}),
-        ...(toDate !== undefined
-          ? {
-              toDate: toDate instanceof Date ? toDate.toISOString().slice(0, 10) : toDate,
-            }
-          : {}),
-        ...(maxResults !== undefined ? { maxResults } : {}),
-        ...(includeImages !== undefined ? { includeImages } : {}),
-        ...(includeInlineCitations !== undefined ? { includeInlineCitations } : {}),
-        ...(includeSources !== undefined ? { includeSources } : {}),
-        ...(structuredOutputSchema !== undefined
-          ? {
-              structuredOutputSchema:
-                typeof structuredOutputSchema === "string"
-                  ? structuredOutputSchema
-                  : JSON.stringify(structuredOutputSchema),
-            }
-          : {}),
+        fromDate: fromDate instanceof Date ? fromDate.toISOString().slice(0, 10) : fromDate,
+        toDate: toDate instanceof Date ? toDate.toISOString().slice(0, 10) : toDate,
+        maxResults,
+        includeImages,
+        includeInlineCitations,
+        includeSources,
+        structuredOutputSchema:
+          structuredOutputSchema === undefined || typeof structuredOutputSchema === "string"
+            ? structuredOutputSchema
+            : JSON.stringify(structuredOutputSchema),
       },
     })
     if (api === "answer" || outputType === "sourcedAnswer")

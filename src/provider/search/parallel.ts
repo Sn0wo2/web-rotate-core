@@ -25,7 +25,7 @@ const settingsSchema = z.looseObject({
     .optional(),
 })
 export const parallel = {
-  id: "parallel",
+  id: "parallel" as const,
   weight: 75,
   keyless: true,
   keylessEnabled: (settings) => settings.api !== "answer",
@@ -39,7 +39,7 @@ export const parallel = {
         queries,
         (question) =>
           apiJSON("https://api.parallel.ai/v1/responses", signal, {
-            headers: { Authorization: `Bearer ${apiKey}` },
+            key: apiKey,
             body: {
               ...options,
               model: options.model ?? "parallel",
@@ -48,17 +48,15 @@ export const parallel = {
               stream: false,
             },
           }),
-        { concurrency: clamp(globals.concurrency, 1, 16), signal },
+        { concurrency: globals.concurrency, signal },
       )
-      const answers: string[] = []
-      const sources: Record<string, unknown>[] = []
-      for (const payload of payloads) {
-        const { answers: texts, sources: citations } = responseOutputs(payload)
-        answers.push(...texts)
-        sources.push(...citations)
-      }
-      const answer = answers.join("\n\n")
-      return answerResponse({ answer, responses: payloads }, sources, answer)
+      const outputs = payloads.map(responseOutputs)
+      const answer = outputs.flatMap((output) => output.answers).join("\n\n")
+      return answerResponse(
+        { answer, responses: payloads },
+        outputs.flatMap((output) => output.sources),
+        answer,
+      )
     }
     if (!key) {
       const payload = await mcpJSON(

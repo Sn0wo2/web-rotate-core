@@ -7,16 +7,15 @@ import type { SearchProvider } from "./types"
 import { answerResponse, searchResponse } from "./utils"
 
 export const octen = {
-  id: "octen",
+  id: "octen" as const,
   weight: 77,
   run: async ({ settings, key, queries, signal, globals }) => {
     const { api, ...searchSettings } = settings
     if (api === "answer") {
-      const model = settings.model
       const payload = await apiJSON("https://api.octen.ai/answer", signal, {
         key: requireKey("octen", key),
         body: {
-          model: typeof model === "string" ? model : "anthropic/claude-sonnet-4.6",
+          model: typeof settings.model === "string" ? settings.model : "anthropic/claude-sonnet-4.6",
           messages: [{ role: "user", content: queries[0] }],
           stream: false,
           mode: "full",
@@ -43,6 +42,7 @@ export const octen = {
     }
 
     const payload = await apiJSON("https://api.octen.ai/search", signal, {
+      key,
       body: {
         highlight: { enable: true, max_tokens: 300 },
         format: "text",
@@ -50,7 +50,6 @@ export const octen = {
         query: queries[0],
         count: clamp(globals.searchResults, 1, 100),
       },
-      headers: { ...(key ? { Authorization: `Bearer ${key}` } : {}) },
     })
     return searchResponse(payload, get(payload, "data.results"))
   },
