@@ -11,10 +11,6 @@ export class RotateConfigError extends Error {
   }
 }
 
-export function stringValue(value: unknown): string | undefined {
-  return typeof value === "string" ? value.trim() || undefined : undefined
-}
-
 export const CLEANUP_ENGINES = [
   "none",
   "defuddle",

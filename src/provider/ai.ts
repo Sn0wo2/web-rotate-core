@@ -1,7 +1,9 @@
-import type { generateText } from "ai"
+import type { generateText, ToolSet } from "ai"
+import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { camelCase } from "es-toolkit/string"
 import { z } from "zod"
-import { USER_AGENT } from "../shared/http"
+import { sdkRequest, USER_AGENT } from "../shared/http"
+import { requireKey } from "./utils"
 
 export type ModelResult = Pick<
   Awaited<ReturnType<typeof generateText>>,
@@ -21,17 +23,48 @@ export const modelSettingsSchema = z.looseObject({
   providerOptions: z.record(z.string(), z.json()).optional(),
 })
 
-export async function modelCallOptions(settings: z.output<typeof modelSettingsSchema>) {
-  const { isStepCount } = await import("ai")
-  return {
-    maxOutputTokens: settings.max_output_tokens ?? 2048,
-    maxRetries: 0,
-    stopWhen: isStepCount(settings.max_steps ?? 3),
-    include: { responseBody: true },
-    headers: { "User-Agent": USER_AGENT },
-    ...(settings.temperature == null ? {} : { temperature: settings.temperature }),
-    ...(settings.top_p == null ? {} : { topP: settings.top_p }),
-  }
+export function modelClient(provider: string, key: string | undefined, settings: { baseUrl?: string | undefined }) {
+  return { apiKey: requireKey(provider, key), ...(settings.baseUrl ? { baseURL: settings.baseUrl } : {}) }
+}
+
+export function webSearchFetch(error: string, patch: (tool: Record<string, unknown>) => Record<string, unknown>) {
+  return Object.assign(
+    (input: RequestInfo | URL, init?: RequestInit) => {
+      const body: unknown = JSON.parse(String(init?.body))
+      if (!(isRecord(body) && Array.isArray(body.tools))) throw new Error(error)
+      body.tools = body.tools.map((tool) => (isRecord(tool) && tool.type === "web_search" ? patch(tool) : tool))
+      return fetch(input, { ...init, body: JSON.stringify(body) })
+    },
+    { preconnect: fetch.preconnect },
+  )
+}
+
+export async function modelGenerate<TOOLS extends ToolSet>(
+  settings: z.output<typeof modelSettingsSchema>,
+  signal: AbortSignal,
+  options: {
+    model: Parameters<typeof generateText>[0]["model"]
+    system: string
+    prompt: string
+    tools: TOOLS
+    toolChoice?: "required"
+    providerOptions?: NonNullable<Parameters<typeof generateText>[0]["providerOptions"]>
+  },
+) {
+  const { generateText, isStepCount } = await import("ai")
+  return sdkRequest(signal, (abortSignal) =>
+    generateText<TOOLS>({
+      maxOutputTokens: settings.max_output_tokens ?? 2048,
+      maxRetries: 0,
+      stopWhen: isStepCount(settings.max_steps ?? 3),
+      include: { responseBody: true },
+      headers: { "User-Agent": USER_AGENT },
+      ...(settings.temperature == null ? {} : { temperature: settings.temperature }),
+      ...(settings.top_p == null ? {} : { topP: settings.top_p }),
+      ...options,
+      abortSignal,
+    }),
+  )
 }
 
 export function modelProviderOptions(settings: Record<string, unknown>) {

@@ -10,8 +10,8 @@ export async function mcpCall(
   tool: string,
   args: Record<string, unknown>,
   signal: AbortSignal,
-  timeoutMs: number = REQUEST_TIMEOUT_MS,
-): Promise<CallToolResult> {
+  timeoutMs = REQUEST_TIMEOUT_MS,
+) {
   const [{ Client }, { StreamableHTTPClientTransport, StreamableHTTPError }] = await Promise.all([
     import("@modelcontextprotocol/sdk/client/index.js"),
     import("@modelcontextprotocol/sdk/client/streamableHttp.js"),

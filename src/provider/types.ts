@@ -1,6 +1,8 @@
 import type { z } from "zod"
 import type { CleanupEngine, Globals } from "../shared/config"
 
+export type URLList = [string, ...string[]]
+
 export type Provider<Settings = Record<string, unknown>> = {
   id: string
   weight: number
@@ -9,11 +11,9 @@ export type Provider<Settings = Record<string, unknown>> = {
   options?: z.ZodType<Settings> | undefined
 }
 
-export type SettingsOf<P> = P extends { run: infer R }
-  ? R extends (input: infer I) => unknown
-    ? I extends { settings: infer S }
-      ? S
-      : Record<string, unknown>
+export type SettingsOf<P> = P extends { run: (input: infer I) => unknown }
+  ? I extends { settings: infer S }
+    ? S
     : Record<string, unknown>
   : Record<string, unknown>
 
@@ -28,14 +28,6 @@ export type ProviderEntry<Settings = Record<string, unknown>> = {
   weight?: number | undefined
   cleanup?: CleanupEngine | undefined
 } & Settings
-
-export type ProviderRoute<P extends Provider<unknown>> = P & {
-  key: string | undefined
-  tier?: string | undefined
-  keyIndex?: number | undefined
-  settings: Record<string, unknown>
-  cleanup?: CleanupEngine | undefined
-}
 
 export type AttemptDiagnostics = {
   provider: string

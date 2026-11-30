@@ -35,8 +35,8 @@ export type {
   ProviderEntry,
   ProviderKey,
   ProviderUsage,
+  URLList,
 } from "./provider/types"
 export type { CleanupEngine, Globals } from "./shared/config"
 export { CLEANUP_ENGINES, cleanupEngineSchema, globalsSchema, RotateConfigError } from "./shared/config"
 export { HTTPError } from "./shared/http"
-export type { URLList } from "./shared/types"

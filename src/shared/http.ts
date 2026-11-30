@@ -7,6 +7,8 @@ export const USER_AGENT = `web-rotate-core/${pkg.version}`
 export const TARGET_USER_AGENT =
   "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
 
+export const INVALID_REQUEST_STATUSES: ReadonlySet<unknown> = new Set([400, 404, 405, 406, 413, 414, 415, 422])
+
 export class HTTPError extends Error {
   readonly retryable: boolean
   readonly invalidRequest: boolean
@@ -18,11 +20,11 @@ export class HTTPError extends Error {
     super(message)
     this.name = "HTTPError"
     this.retryable = [408, 425, 429].includes(status) || status >= 500
-    this.invalidRequest = [400, 404, 405, 406, 413, 414, 415, 422].includes(status)
+    this.invalidRequest = INVALID_REQUEST_STATUSES.has(status)
   }
 }
 
-export function webURL(value: string): URL | undefined {
+export function webURL(value: string) {
   const url = URL.parse(value)
   return url && (url.protocol === "http:" || url.protocol === "https:") && !url.username && !url.password
     ? url
@@ -31,15 +33,16 @@ export function webURL(value: string): URL | undefined {
 
 const TRAILING_SLASHES = /\/+$/
 
-export const apiBase = (base: string, path: string): string => `${base.replace(TRAILING_SLASHES, "")}${path}`
+export const apiBase = (base: string, path: string) => `${base.replace(TRAILING_SLASHES, "")}${path}`
 
-export const timedSignal = (signal: AbortSignal, timeoutMs = REQUEST_TIMEOUT_MS): AbortSignal =>
+export const timedSignal = (signal: AbortSignal, timeoutMs = REQUEST_TIMEOUT_MS) =>
   AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
 
-export async function readBodyLimited(response: Response, maxBytes: number, label: string): Promise<Uint8Array> {
+export async function readBodyLimited(response: Response, maxBytes: number, label: string) {
+  const message = `${label} exceeds the ${maxBytes} byte limit`
   if (Number(response.headers.get("content-length")) > maxBytes) {
     await response.body?.cancel()
-    throw new Error(`${label} exceeds the ${maxBytes} byte limit`)
+    throw new Error(message)
   }
   if (!response.body) return new Uint8Array()
   let total = 0
@@ -49,9 +52,7 @@ export async function readBodyLimited(response: Response, maxBytes: number, labe
         new TransformStream<Uint8Array, Uint8Array>({
           transform(chunk, controller) {
             total += chunk.byteLength
-            if (total > maxBytes) {
-              throw new Error(`${label} exceeds the ${maxBytes} byte limit`)
-            }
+            if (total > maxBytes) throw new Error(message)
             controller.enqueue(chunk)
           },
         }),
@@ -84,33 +85,62 @@ export async function checkedResponseText(response: Response, label: string) {
 export async function apiJSON(
   url: string,
   signal: AbortSignal,
-  init: {
+  {
+    label = url,
+    body,
+    key,
+    headers,
+    timeoutMs,
+  }: {
     label?: string
     body?: unknown
     key?: string | undefined
-    headers?: Record<string, string>
+    headers?: Record<string, string> | undefined
     timeoutMs?: number
   } = {},
 ): Promise<unknown> {
-  const body = await checkedResponseText(
+  const text = await checkedResponseText(
     await fetch(url, {
-      method: init.body === undefined ? "GET" : "POST",
+      method: body === undefined ? "GET" : "POST",
       headers: {
         Accept: "application/json",
         "User-Agent": USER_AGENT,
-        ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
-        ...(init.key ? { Authorization: `Bearer ${init.key}` } : {}),
-        ...init.headers,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(key ? { Authorization: `Bearer ${key}` } : {}),
+        ...headers,
       },
-      ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-      signal: timedSignal(signal, init.timeoutMs),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: timedSignal(signal, timeoutMs),
       redirect: "error",
     }),
-    init.label ?? url,
+    label,
   )
   try {
-    return JSON.parse(body)
+    return JSON.parse(text)
   } catch (error) {
-    throw new Error(`${init.label ?? url} returned invalid JSON`, { cause: error })
+    throw new Error(`${label} returned invalid JSON`, { cause: error })
+  }
+}
+
+export async function sdkRequest<T>(
+  signal: AbortSignal,
+  run: (signal: AbortSignal) => Promise<T>,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+) {
+  const gate = timedSignal(signal, timeoutMs)
+  gate.throwIfAborted()
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      gate.addEventListener("abort", () => reject(gate.reason), { once: true })
+      run(gate).then(resolve, reject)
+    })
+  } catch (error) {
+    const failure = error as { status?: unknown; statusCode?: unknown } | null
+    const status = failure?.status ?? failure?.statusCode
+    if (typeof status === "number" && status >= 400)
+      throw Object.assign(new HTTPError(status, error instanceof Error ? error.message : String(error)), {
+        cause: error,
+      })
+    throw error
   }
 }
