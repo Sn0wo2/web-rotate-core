@@ -1,18 +1,17 @@
-import { orderBy } from "es-toolkit/array"
-import { clamp } from "es-toolkit/math"
 import { omit } from "es-toolkit/object"
 import type { LRUCache } from "lru-cache"
 import pMap from "p-map"
 import type { CleanupEngine } from "../../shared/config"
-import { globalsSchema, RotateConfigError } from "../../shared/config"
-import { HTTPError } from "../../shared/http"
-import type { URLList } from "../../shared/types"
-import { providerRoutes, resolveProviderEntries } from "../rotation"
-import type { AttemptDiagnostics, ProviderEntry, ProviderUsage } from "../types"
-import { routeAttempt, usageEntry } from "../utils"
-import { fetchImage } from "./image"
+import { RotateConfigError } from "../../shared/config"
+import { HTTPError, INVALID_REQUEST_STATUSES } from "../../shared/http"
+import { BLOCKED_ROUTE_ERROR, resolveRoutes, usageEntry } from "../rotation"
+import type { AttemptDiagnostics, ProviderUsage, URLList } from "../types"
+import { convertContent } from "./cleanup"
 import { FETCH_PROVIDERS } from "./index"
+import { fetchImage } from "./native"
 import type { FetchFormat, FetchOutcome, FetchPage, FetchProvider, FetchProviderConfigBase } from "./types"
+
+const IMAGE_EXT = /\.(?:avif|bmp|gif|heic|heif|ico|jfif|jpe?g|png|tiff?|webp)$/i
 
 export type FetchProviderConfig<P extends readonly FetchProvider[] = []> = {
   cache?: LRUCache<string, NonNullable<unknown>> | undefined
@@ -41,52 +40,56 @@ export async function fetchWeb<P extends readonly FetchProvider[] = []>({
   config?: FetchProviderConfig<P> | undefined
   implementations?: P | undefined
 }): Promise<FetchOutcome> {
-  const globals = globalsSchema.parse(config)
-  const enabled: FetchProvider[] = [
-    ...new Map(
-      [...FETCH_PROVIDERS, ...(implementations ?? [])].map((provider) => [provider.id, provider] as const),
-    ).values(),
-  ]
-  const entries = resolveProviderEntries(
-    enabled,
-    config.providers as Record<string, ProviderEntry> | undefined,
+  const { globals, routes, configured } = resolveRoutes<FetchProvider>(
+    FETCH_PROVIDERS,
+    implementations,
+    config,
     "fetch",
   )
-  const pool = providerRoutes(enabled, entries, globals)
-  const nativeOnly = entries.size === 1 && entries.has("native")
   signal.throwIfAborted()
   if (!urls.length) throw new RotateConfigError("fetch URLs must not be empty")
-
-  const { outcome: imageOutcome, attempts: imageAttempts } = await fetchImage(
-    urls,
-    signal,
-    entries.has("native"),
-    nativeOnly,
-  )
-  if (imageOutcome) return imageOutcome
+  const attempts: AttemptDiagnostics[] = []
+  if (
+    configured.includes("native") &&
+    urls.length === 1 &&
+    (configured.length === 1 || IMAGE_EXT.test(new URL(urls[0]).pathname))
+  ) {
+    const started = performance.now()
+    const nativeAttempt = { provider: "native", keyless: true, urls: [...urls] }
+    try {
+      const image = await fetchImage(urls[0], signal)
+      return {
+        type: "image",
+        ...image,
+        provider: "native",
+        attempts: [{ ...nativeAttempt, durationMs: Math.round(performance.now() - started), ok: true }],
+      }
+    } catch (error) {
+      if (signal.aborted) throw error
+      attempts.push({
+        ...nativeAttempt,
+        durationMs: Math.round(performance.now() - started),
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
+  }
 
   const cache = globals.cacheWindowSeconds > 0 ? globals.cache : undefined
-  const candidates = orderBy(
-    pool.filter((route) => format !== "html" || route.formats.includes("html")),
-    ["weight"],
-    ["desc"],
-  )
   const pagesByURL = new Map<string, FetchPage>()
   const errorsByURL = new Map<string, string>()
   const providerByURL = new Map<string, string>()
   const blocked = new Set<string>()
-  const attempts: AttemptDiagnostics[] = []
   const usage = new Map<string, ProviderUsage>()
-  let pendingURLs = [...new Set(urls)]
-  const maxAttempts = Math.min(globals.maxAttempts, candidates.length)
+  let pending = [...new Set(urls)]
   let routeTries = 0
-  for (const route of candidates) {
-    if (!pendingURLs.length || routeTries >= maxAttempts) break
-    const cleanup = route.cleanup ?? globals.cleanup
+  for (const { provider, key, settings, cleanup, attempt } of routes) {
+    if (!pending.length || routeTries >= globals.maxAttempts) break
+    if (format === "html" && !provider.formats.includes("html")) continue
     if (cache) {
       const cachedURLs: string[] = []
       const remaining: string[] = []
-      for (const url of pendingURLs) {
+      for (const url of pending) {
         const page = cache.get(`fetch:v1:${cleanup}:${format}:${url}`) as FetchPage | undefined
         if (page?.content) {
           pagesByURL.set(url, page)
@@ -95,44 +98,41 @@ export async function fetchWeb<P extends readonly FetchProvider[] = []>({
       }
       if (cachedURLs.length)
         attempts.push({ provider: "cache", keyless: true, urls: cachedURLs, durationMs: 0, ok: true, cached: true })
-      pendingURLs = remaining
-      if (!pendingURLs.length) continue
+      pending = remaining
+      if (!pending.length) break
     }
-    const fallbackFormat = route.formats[0]
-    if (blocked.has(route.id) || fallbackFormat === undefined) {
+    const fallbackFormat = provider.formats[0]
+    if (blocked.has(provider.id) || fallbackFormat === undefined) {
       attempts.push({
-        ...routeAttempt(route),
-        urls: [...pendingURLs],
+        ...attempt,
+        urls: [...pending],
         durationMs: 0,
         ok: false,
-        error: blocked.has(route.id)
-          ? "skipped: provider blocked after an invalid-request error"
-          : "skipped: provider supports no usable format",
+        error: blocked.has(provider.id) ? BLOCKED_ROUTE_ERROR : "skipped: provider supports no usable format",
       })
       continue
     }
     routeTries++
-    for (const url of pendingURLs) providerByURL.set(url, route.id)
-    const usageRecord = usageEntry(usage, route, { pages: 0 })
+    for (const url of pending) providerByURL.set(url, provider.id)
+    const usageRecord = usageEntry(usage, attempt, { pages: 0 })
     const started = performance.now()
     usageRecord.requests++
     try {
-      const nativeFormat =
-        cleanup !== "none" && route.formats.includes("html")
-          ? "html"
-          : route.formats.includes(format)
-            ? format
-            : format === "markdown" && route.formats.includes("html")
-              ? "html"
-              : route.formats.includes("markdown")
-                ? "markdown"
-                : fallbackFormat
-      const routePages = await route.run({
-        settings: route.settings,
-        key: route.key,
-        urls: pendingURLs as URLList,
+      const routePages = await provider.run({
+        settings,
+        key,
+        urls: pending as URLList,
         signal,
-        format: nativeFormat,
+        format:
+          cleanup !== "none" && provider.formats.includes("html")
+            ? "html"
+            : provider.formats.includes(format)
+              ? format
+              : format === "markdown" && provider.formats.includes("html")
+                ? "html"
+                : provider.formats.includes("markdown")
+                  ? "markdown"
+                  : fallbackFormat,
         globals,
       })
       usageRecord.pages = (usageRecord.pages ?? 0) + routePages.length
@@ -142,43 +142,30 @@ export async function fetchWeb<P extends readonly FetchProvider[] = []>({
         async (page) => {
           if (!page.content) return page
           try {
-            if (!page.format) throw new Error(`${route.id} did not report its content format`)
+            if (!page.format) throw new Error(`${provider.id} did not report its content format`)
             return {
               ...page,
-              provider: route.id,
+              provider: provider.id,
               ...(page.format === format && (page.format !== "html" || cleanup === "none")
                 ? {}
-                : await (await import("./cleanup")).convertContent(
-                    page.content,
-                    page.format,
-                    page.finalURL ?? page.url,
-                    format,
-                    cleanup,
-                  )),
+                : await convertContent(page.content, page.format, page.finalURL ?? page.url, format, cleanup)),
             }
           } catch (error) {
             if (signal.aborted) throw error
             return {
               ...omit(page, ["content"]),
-              provider: route.id,
+              provider: provider.id,
               error: error instanceof Error ? error.message : String(error),
             }
           }
         },
-        { concurrency: clamp(globals.concurrency, 1, 16), signal },
+        { concurrency: globals.concurrency, signal },
       )
+      if (convertedPages.some((page) => page.error && INVALID_REQUEST_STATUSES.has(page.metadata?.httpStatus)))
+        blocked.add(provider.id)
       const routePagesByURL = new Map(convertedPages.map((page) => [page.url, page]))
-      if (
-        convertedPages.some(
-          (page) =>
-            page.error &&
-            typeof page.metadata?.httpStatus === "number" &&
-            new HTTPError(page.metadata.httpStatus, page.error).invalidRequest,
-        )
-      )
-        blocked.add(route.id)
-      const nextURLs: string[] = []
-      for (const url of pendingURLs) {
+      const next: string[] = []
+      for (const url of pending) {
         const page = routePagesByURL.get(url)
         if (page?.content) {
           pagesByURL.set(url, page)
@@ -186,48 +173,41 @@ export async function fetchWeb<P extends readonly FetchProvider[] = []>({
           cache?.set(`fetch:v1:${cleanup}:${format}:${url}`, page, { ttl: globals.cacheWindowSeconds * 1000 })
         } else {
           if (page?.error) errorsByURL.set(url, page.error)
-          nextURLs.push(url)
+          next.push(url)
         }
       }
-      attempts.push({
-        ...routeAttempt(route),
-        urls: [...pendingURLs],
-        durationMs: Math.round(performance.now() - started),
-        ok: true,
-      })
-      pendingURLs = nextURLs
+      attempts.push({ ...attempt, urls: [...pending], durationMs: Math.round(performance.now() - started), ok: true })
+      pending = next
     } catch (error) {
       if (signal.aborted || error instanceof RotateConfigError) throw error
       const message = error instanceof Error ? error.message : String(error)
       usageRecord.errors++
       attempts.push({
-        ...routeAttempt(route),
-        urls: [...pendingURLs],
+        ...attempt,
+        urls: [...pending],
         durationMs: Math.round(performance.now() - started),
         ok: false,
         error: message,
       })
-      if (error instanceof HTTPError && error.invalidRequest) blocked.add(route.id)
-      for (const url of pendingURLs) errorsByURL.set(url, message)
+      if (error instanceof HTTPError && error.invalidRequest) blocked.add(provider.id)
+      for (const url of pending) errorsByURL.set(url, message)
     }
   }
   const pages = urls.map((url) => {
-    const page = pagesByURL.get(url)
-    if (page) return page
     const provider = providerByURL.get(url)
-    return {
-      url,
-      error: errorsByURL.get(url) ?? "webfetch failed",
-      ...(provider === undefined ? {} : { provider }),
-    }
+    return (
+      pagesByURL.get(url) ?? {
+        url,
+        error: errorsByURL.get(url) ?? "webfetch failed",
+        ...(provider === undefined ? {} : { provider }),
+      }
+    )
   })
-  const recordedAttempts = imageAttempts.length ? [...imageAttempts, ...attempts] : attempts
-  if (urls.length === 1 && pages[0]?.error)
-    throw Object.assign(new Error(pages[0].error), { attempts: recordedAttempts })
+  if (urls.length === 1 && pages[0]?.error) throw Object.assign(new Error(pages[0].error), { attempts })
   return {
     type: "pages",
     pages,
-    ...(recordedAttempts.length ? { attempts: recordedAttempts } : {}),
+    ...(attempts.length ? { attempts } : {}),
     ...(usage.size ? { usage: [...usage.values()] } : {}),
   }
 }

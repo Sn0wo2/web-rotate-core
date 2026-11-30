@@ -1,6 +1,5 @@
 import type { Globals } from "../../shared/config"
-import type { URLList } from "../../shared/types"
-import type { AttemptDiagnostics, Provider, ProviderEntry, ProviderUsage, SettingsOf } from "../types"
+import type { AttemptDiagnostics, Provider, ProviderEntry, ProviderUsage, SettingsOf, URLList } from "../types"
 
 export type FetchFormat = "text" | "markdown" | "html"
 

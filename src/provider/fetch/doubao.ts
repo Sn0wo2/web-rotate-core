@@ -1,18 +1,15 @@
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
-import { stringValue } from "../../shared/config"
 import { apiJSON } from "../../shared/http"
-import { requireKey } from "../utils"
+import { requireKey, stringValue } from "../utils"
 import type { FetchProvider } from "./types"
 import { fetchOne, providerResult } from "./utils"
 
-const settingsSchema = z.strictObject({})
-
 export const doubao = {
-  id: "doubao",
+  id: "doubao" as const,
   weight: 55,
   formats: ["text"],
-  options: settingsSchema,
+  options: z.strictObject({}),
   run: fetchOne(async ({ key, url, signal }) => {
     const payload = await apiJSON("https://open.feedcoopapi.com/search_api/fetch", signal, {
       key: requireKey("doubao", key),

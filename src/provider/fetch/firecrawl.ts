@@ -1,16 +1,16 @@
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
-import { stringValue } from "../../shared/config"
 import { apiJSON, TARGET_USER_AGENT } from "../../shared/http"
 import { MCP_FETCH_TIMEOUT_MS, mcpCall } from "../mcp"
+import { stringValue } from "../utils"
 import type { FetchProvider } from "./types"
 import { fetchOne, providerResult } from "./utils"
 
 export const firecrawl = {
-  id: "firecrawl",
+  id: "firecrawl" as const,
   weight: 81.2,
   keyless: true,
   formats: ["html", "markdown"],
-  run: fetchOne<Record<string, unknown>>(async ({ settings, key, url, signal, format, globals }) => {
+  run: fetchOne(async ({ settings, key, url, signal, format, globals }) => {
     const providerFormat = format === "html" ? "rawHtml" : "markdown"
     if (key && !Object.keys(settings).length) {
       const result = await mcpCall(

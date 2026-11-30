@@ -6,15 +6,14 @@ import { fetchOne, providerResult } from "./utils"
 const settingsSchema = z.looseObject({
   headers: z.record(z.string(), z.string()).optional(),
 })
-type JinaSettings = z.output<typeof settingsSchema>
 
 export const jina = {
-  id: "jina",
+  id: "jina" as const,
   weight: 66,
   keyless: true,
   formats: ["text", "markdown", "html"],
   options: settingsSchema,
-  run: fetchOne<JinaSettings>(async ({ settings, key, url, signal, format, globals }) => {
+  run: fetchOne(async ({ settings, key, url, signal, format, globals }) => {
     const { headers } = settings
     const response = await fetch(`https://r.jina.ai/${url}`, {
       headers: {
@@ -38,4 +37,4 @@ export const jina = {
     })
     return providerResult(await checkedResponseText(response, "jina"), format)
   }),
-} satisfies FetchProvider<JinaSettings>
+} satisfies FetchProvider<z.output<typeof settingsSchema>>

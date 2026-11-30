@@ -1,9 +1,8 @@
 import { clamp } from "es-toolkit/math"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
-import { stringValue } from "../../shared/config"
 import { apiJSON } from "../../shared/http"
-import { requireKey } from "../utils"
+import { requireKey, stringValue } from "../utils"
 import type { FetchProvider } from "./types"
 import { fetchBatches, fetchPages } from "./utils"
 
@@ -12,7 +11,7 @@ const settingsSchema = z.looseObject({
 })
 
 export const octen = {
-  id: "octen",
+  id: "octen" as const,
   weight: 60,
   formats: ["markdown", "text"],
   options: settingsSchema,

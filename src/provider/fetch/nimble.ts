@@ -1,15 +1,14 @@
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
-import { stringValue } from "../../shared/config"
 import { apiJSON } from "../../shared/http"
-import { requireKey, responseMetadata } from "../utils"
+import { requireKey, responseMetadata, stringValue } from "../utils"
 import type { FetchProvider } from "./types"
 import { fetchOne, providerResult } from "./utils"
 
 export const nimble = {
-  id: "nimble",
+  id: "nimble" as const,
   weight: 68,
   formats: ["html", "markdown"],
-  run: fetchOne<Record<string, unknown>>(async ({ settings, key, url, signal, format }) => {
+  run: fetchOne(async ({ settings, key, url, signal, format }) => {
     const payload = await apiJSON("https://sdk.nimbleway.com/v2/extract", signal, {
       key: requireKey("nimble", key),
       body: {

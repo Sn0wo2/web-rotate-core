@@ -1,8 +1,7 @@
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
-import { stringValue } from "../../shared/config"
 import { apiJSON } from "../../shared/http"
-import { responseMetadata, urlParams } from "../utils"
+import { responseMetadata, stringValue, urlParams } from "../utils"
 import type { FetchProvider } from "./types"
 import { fetchOne, providerResult } from "./utils"
 
@@ -13,12 +12,12 @@ const settingsSchema = z.looseObject({
 })
 
 export const keenable = {
-  id: "keenable",
+  id: "keenable" as const,
   weight: 60,
   keyless: true,
   formats: ["markdown"],
   options: settingsSchema,
-  run: fetchOne<z.output<typeof settingsSchema>>(async ({ settings, key, url, signal, globals }) => {
+  run: fetchOne(async ({ settings, key, url, signal, globals }) => {
     const endpoint = urlParams(new URL(`https://api.keenable.ai/v1/fetch${key ? "" : "/public"}`), {
       ...settings,
       live: settings.live ?? globals.cacheWindowSeconds === 0,

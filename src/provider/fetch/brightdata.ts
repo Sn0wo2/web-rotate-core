@@ -5,14 +5,13 @@ import type { FetchProvider } from "./types"
 import { fetchOne, providerResult } from "./utils"
 
 const settingsSchema = z.looseObject({ zone: z.string().optional() })
-type BrightdataSettings = z.output<typeof settingsSchema>
 
 export const brightdata = {
-  id: "brightdata",
+  id: "brightdata" as const,
   weight: 75.4,
   formats: ["html", "markdown"],
   options: settingsSchema,
-  run: fetchOne<BrightdataSettings>(async ({ settings, key, url, signal, format }) => {
+  run: fetchOne(async ({ settings, key, url, signal, format }) => {
     const { zone, ...options } = settings
     if (!zone?.trim()) throw new Error("brightdata zone is not configured")
     return providerResult(
@@ -41,4 +40,4 @@ export const brightdata = {
       format,
     )
   }),
-} satisfies FetchProvider<BrightdataSettings>
+} satisfies FetchProvider<z.output<typeof settingsSchema>>

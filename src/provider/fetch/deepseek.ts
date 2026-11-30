@@ -1,27 +1,21 @@
+import get from "es-toolkit/compat/get"
 import { z } from "zod"
-import { stringValue } from "../../shared/config"
 import { apiJSON } from "../../shared/http"
-import { requireKey } from "../utils"
+import { requireKey, stringValue } from "../utils"
 import type { FetchProvider } from "./types"
 import { fetchOne, providerResult } from "./utils"
 
-const settingsSchema = z.strictObject({}).transform((settings): Record<string, unknown> => settings)
-
 export const deepseek = {
-  id: "deepseek",
+  id: "deepseek" as const,
   weight: 55,
   formats: ["markdown"],
-  options: settingsSchema,
+  options: z.strictObject({}),
   run: fetchOne(async ({ key, url, signal }) => {
     const payload = await apiJSON("https://api.deepseek.com/v1/tools/fetch", signal, {
       body: { url },
       key: requireKey("deepseek", key),
     })
-    const response = (payload ?? {}) as Record<string, unknown>
-    const title = stringValue(response.title)
-    return {
-      ...providerResult(stringValue(response.content), "markdown"),
-      ...(title ? { title } : {}),
-    }
+    const title = stringValue(get(payload, "title"))
+    return { ...providerResult(stringValue(get(payload, "content")), "markdown"), ...(title ? { title } : {}) }
   }),
 } satisfies FetchProvider

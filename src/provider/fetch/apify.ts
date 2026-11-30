@@ -1,14 +1,13 @@
 import { z } from "zod"
-import { stringValue } from "../../shared/config"
-import { apiJSON } from "../../shared/http"
-import { requireKey, sdkRequest } from "../utils"
+import { apiJSON, sdkRequest } from "../../shared/http"
+import { requireKey, stringValue } from "../utils"
 import type { FetchProvider } from "./types"
 
 const settingsSchema = z.looseObject({ actorId: z.string().optional() })
 const TRAILING_SLASHES = /\/+$/
 
 export const apify = {
-  id: "apify",
+  id: "apify" as const,
   weight: 79.4,
   formats: ["html", "markdown", "text"],
   options: settingsSchema,
@@ -51,16 +50,11 @@ export const apify = {
       },
       300_000,
     )
-    const items = await sdkRequest(
+    const items = (await apiJSON(
+      `https://api.apify.com/v2/datasets/${encodeURIComponent(run.defaultDatasetId)}/items?limit=${urls.length * 2}`,
       signal,
-      async (requestSignal) =>
-        (await apiJSON(
-          `https://api.apify.com/v2/datasets/${encodeURIComponent(run.defaultDatasetId)}/items?limit=${urls.length * 2}`,
-          requestSignal,
-          { key: apiKey, timeoutMs: 300_000 },
-        )) as Record<string, unknown>[],
-      300_000,
-    )
+      { key: apiKey, timeoutMs: 300_000 },
+    )) as Record<string, unknown>[]
     const dataset = new Map<string, Record<string, unknown>>()
     for (const row of items) {
       const itemURL = stringValue(row.url)

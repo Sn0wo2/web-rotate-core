@@ -1,18 +1,38 @@
 import { chunk, keyBy } from "es-toolkit/array"
-import { clamp } from "es-toolkit/math"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import pMap from "p-map"
 import type { Globals } from "../../shared/config"
-import { stringValue } from "../../shared/config"
 import { HTTPError, timedSignal, webURL } from "../../shared/http"
-import { firstList, responseMetadata } from "../utils"
+import { firstList, responseMetadata, stringValue } from "../utils"
 import type { FetchFormat, FetchPage, FetchProvider } from "./types"
+
+const CONTENT_KEYS = new Set([
+  "content",
+  "text",
+  "html",
+  "markdown",
+  "raw_content",
+  "full_content",
+  "excerpts",
+  "url",
+  "title",
+  "final_url",
+  "finalURL",
+])
 
 export function normalizeFetchURL(value: string) {
   const url = webURL(value)
   if (!url) return undefined
   url.hash = ""
   return url.href
+}
+
+export function errorPage(url: string, error: unknown): FetchPage {
+  return {
+    url,
+    error: error instanceof Error ? error.message : String(error),
+    ...(error instanceof HTTPError ? { metadata: { httpStatus: error.status, retryable: error.retryable } } : {}),
+  }
 }
 
 export function providerResult(content: unknown, format: FetchFormat, metadata?: Record<string, unknown>) {
@@ -27,12 +47,9 @@ export function fetchPages(
   format: FetchFormat,
 ): FetchPage[] {
   const rows = firstList(payload).filter(isRecord)
-  const hasURLs = rows.some(
-    (row) => stringValue(row.url) != null || stringValue(row.final_url) != null || stringValue(row.finalURL) != null,
-  )
   const data = new Map<string, Record<string, unknown>>()
   for (const row of rows)
-    for (const key of [stringValue(row.url), stringValue(row.final_url), stringValue(row.finalURL)])
+    for (const key of [row.url, row.final_url, row.finalURL].map(stringValue))
       if (key && !data.has(key)) data.set(key, row)
   const errors = keyBy(
     (isRecord(payload) ? [payload.errors, payload.failed_results] : [])
@@ -41,35 +58,15 @@ export function fetchPages(
     (item) => String(item.url),
   )
   return urls.map((url, index) => {
-    const item = data.get(url) ?? (hasURLs ? undefined : rows[index])
+    const item = data.get(url) ?? (data.size ? undefined : rows[index])
     const text = item ? content(item) : undefined
     const metadata = {
       ...responseMetadata(payload),
-      ...Object.fromEntries(
-        Object.entries(item ?? errors[url] ?? {}).filter(
-          ([key]) =>
-            ![
-              "content",
-              "text",
-              "html",
-              "markdown",
-              "raw_content",
-              "full_content",
-              "excerpts",
-              "url",
-              "title",
-              "final_url",
-              "finalURL",
-            ].includes(key),
-        ),
-      ),
+      ...Object.fromEntries(Object.entries(item ?? errors[url] ?? {}).filter(([key]) => !CONTENT_KEYS.has(key))),
     }
+    const extra = Object.keys(metadata).length ? { metadata } : {}
     if (!(item && text))
-      return {
-        url,
-        error: stringValue(item?.error) ?? stringValue(errors[url]?.error) ?? "empty content",
-        ...(Object.keys(metadata).length ? { metadata } : {}),
-      }
+      return { url, error: stringValue(item?.error) ?? stringValue(errors[url]?.error) ?? "empty content", ...extra }
     const title = stringValue(item.title)
     const finalURL = stringValue(item.final_url) ?? stringValue(item.finalURL)
     return {
@@ -78,7 +75,7 @@ export function fetchPages(
       format,
       ...(title ? { title } : {}),
       ...(finalURL ? { finalURL } : {}),
-      ...(Object.keys(metadata).length ? { metadata } : {}),
+      ...extra,
     }
   })
 }
@@ -97,56 +94,12 @@ export async function fetchBatches(
         return await run(batch)
       } catch (error) {
         if (signal.aborted) throw error
-        const message = error instanceof Error ? error.message : String(error)
-        const metadata =
-          error instanceof HTTPError ? { httpStatus: error.status, retryable: error.retryable } : undefined
-        return batch.map((url) => {
-          return { url, error: message, ...(metadata ? { metadata: { ...metadata } } : {}) }
-        })
+        return batch.map((url) => errorPage(url, error))
       }
     },
-    { concurrency: clamp(globals.concurrency, 1, 16), signal },
+    { concurrency: globals.concurrency, signal },
   )
   return batches.flat()
-}
-
-export async function fetchManualRedirects(
-  url: string,
-  signal: AbortSignal,
-  headers: Record<string, string>,
-  label: string,
-  validationLabel: string,
-  maxRedirects: number,
-) {
-  const requestSignal = timedSignal(signal)
-  let currentURL = url
-  for (let redirect = 0; ; redirect++) {
-    if (!webURL(currentURL)) {
-      throw new Error(`${validationLabel}: only credential-free http(s) URLs are supported`)
-    }
-    const response = await fetch(currentURL, {
-      headers,
-      redirect: "manual",
-      signal: requestSignal,
-    })
-    if ([301, 302, 303, 307, 308].includes(response.status)) {
-      const location = response.headers.get("location")
-      await response.body?.cancel()
-      if (!location) throw new Error(`${label} redirect has no location`)
-      if (redirect >= maxRedirects) throw new Error(`${label} exceeded the redirect limit`)
-      try {
-        currentURL = new URL(location, currentURL).toString()
-      } catch (error) {
-        throw new Error(`${label} returned an invalid redirect location`, { cause: error })
-      }
-      continue
-    }
-    if (!response.ok) {
-      await response.body?.cancel()
-      throw new HTTPError(response.status, `${label} HTTP ${response.status}`)
-    }
-    return { response, url: currentURL }
-  }
 }
 
 export function fetchOne<S>(
@@ -159,53 +112,20 @@ export function fetchOne<S>(
     globals: Globals
   }) => Promise<Omit<FetchPage, "url">>,
 ): FetchProvider<S>["run"] {
-  return async ({ settings, key, urls, signal, format, globals }) => {
-    const results = new Array<FetchPage | undefined>(urls.length)
+  return ({ urls, signal, globals, ...input }) => {
     let stopped = false
-    await pMap(
+    return pMap(
       urls,
-      async (url, index) => {
-        if (stopped) return
-        const requestSignal = timedSignal(signal)
+      async (url) => {
+        if (stopped) return { url, error: "skipped after a non-retryable HTTP error" }
         try {
-          results[index] = {
-            url,
-            ...(await run({
-              settings,
-              key,
-              url,
-              signal: requestSignal,
-              format,
-              globals,
-            })),
-          }
+          return { url, ...(await run({ ...input, url, signal: timedSignal(signal), globals })) }
         } catch (error) {
-          if (error instanceof HTTPError) {
-            results[index] = {
-              url,
-              error: error.message,
-              metadata: {
-                httpStatus: error.status,
-                retryable: error.retryable,
-              },
-            }
-            if (!error.retryable) stopped = true
-            return
-          }
-          results[index] = {
-            url,
-            error: error instanceof Error ? error.message : String(error),
-          }
+          if (error instanceof HTTPError && !error.retryable) stopped = true
+          return errorPage(url, error)
         }
       },
-      { concurrency: clamp(globals.concurrency, 1, 16), signal },
-    )
-    return urls.map(
-      (url, index) =>
-        results[index] ?? {
-          url,
-          error: stopped ? "skipped after a non-retryable HTTP error" : "request did not complete",
-        },
+      { concurrency: globals.concurrency, signal },
     )
   }
 }

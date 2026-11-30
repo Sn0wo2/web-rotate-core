@@ -1,11 +1,10 @@
-import { stringValue } from "../../shared/config"
 import { apiJSON } from "../../shared/http"
-import { requireKey } from "../utils"
+import { requireKey, stringValue } from "../utils"
 import type { FetchProvider } from "./types"
 import { fetchBatches, fetchPages } from "./utils"
 
 export const tinyfish = {
-  id: "tinyfish",
+  id: "tinyfish" as const,
   weight: 74,
   formats: ["html", "markdown"],
   run: async ({ settings, key, urls, signal, format, globals }) =>

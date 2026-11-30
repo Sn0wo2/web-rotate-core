@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { stringValue } from "../../shared/config"
-import { requireKey, sdkRequest } from "../utils"
+import { sdkRequest } from "../../shared/http"
+import { requireKey, stringValue } from "../utils"
 import type { FetchProvider } from "./types"
 import { fetchPages } from "./utils"
 
@@ -9,7 +9,7 @@ const settingsSchema = z.looseObject({
 })
 
 export const exa = {
-  id: "exa",
+  id: "exa" as const,
   weight: 77,
   formats: ["markdown"],
   options: settingsSchema,

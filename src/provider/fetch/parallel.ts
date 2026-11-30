@@ -1,9 +1,8 @@
 import { compact } from "es-toolkit/array"
 import { z } from "zod"
-import { stringValue } from "../../shared/config"
 import { apiJSON } from "../../shared/http"
 import { MCP_FETCH_TIMEOUT_MS, mcpJSON } from "../mcp"
-import { requireKey } from "../utils"
+import { requireKey, stringValue } from "../utils"
 import type { FetchProvider } from "./types"
 import { fetchBatches, fetchPages } from "./utils"
 
@@ -21,7 +20,7 @@ const settingsSchema = z.looseObject({
 })
 
 export const parallel = {
-  id: "parallel",
+  id: "parallel" as const,
   weight: 80,
   keyless: true,
   formats: ["markdown"],

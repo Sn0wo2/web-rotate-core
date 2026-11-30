@@ -1,13 +1,14 @@
+import { mapKeys, pick } from "es-toolkit/object"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { snakeCase } from "es-toolkit/string"
-import { stringValue } from "../../shared/config"
 import { apiJSON, REQUEST_TIMEOUT_MS } from "../../shared/http"
 import { MCP_FETCH_TIMEOUT_MS, mcpJSON } from "../mcp"
+import { stringValue } from "../utils"
 import type { FetchProvider } from "./types"
 import { fetchBatches, fetchPages } from "./utils"
 
 export const tavily = {
-  id: "tavily",
+  id: "tavily" as const,
   weight: 68,
   keyless: true,
   formats: ["text", "markdown"],
@@ -25,19 +26,16 @@ export const tavily = {
         return fetchPages(batch, payload, (item) => stringValue(item.raw_content) ?? stringValue(item.content), format)
       })
     }
+    const { timeout, sessionId, humanId, clientName, ...options } = settings
     return await fetchBatches(urls, 20, globals, signal, async (batch) => {
-      const { timeout, sessionId, humanId, clientName, ...options } = settings
-      const requestOptions = Object.fromEntries(
-        Object.entries(options).map(([name, value]) => [snakeCase(name), value]),
-      )
       const response = await apiJSON("https://api.tavily.com/extract", signal, {
         key,
         body: {
           urls: batch,
           extract_depth: "advanced",
-          format: format as "markdown" | "text",
+          format,
           timeout,
-          ...requestOptions,
+          ...mapKeys(options, (_, name) => snakeCase(name)),
         },
         headers: {
           ...(key
@@ -59,27 +57,14 @@ export const tavily = {
       return fetchPages(
         batch,
         {
-          results: Array.isArray(payload.results)
-            ? payload.results.filter(isRecord).map((item) => {
-                return {
-                  url: item.url,
-                  title: item.title,
-                  rawContent: item.raw_content,
-                  images: item.images,
-                  favicon: item.favicon,
-                }
-              })
-            : [],
-          failed_results: Array.isArray(payload.failed_results)
-            ? payload.failed_results.filter(isRecord).map((item) => {
-                return {
-                  url: item.url,
-                  error: item.error,
-                }
-              })
-            : [],
+          results: (Array.isArray(payload.results) ? payload.results : [])
+            .filter(isRecord)
+            .map((item) => pick(item, ["url", "title", "raw_content", "images", "favicon"])),
+          failed_results: (Array.isArray(payload.failed_results) ? payload.failed_results : [])
+            .filter(isRecord)
+            .map((item) => pick(item, ["url", "error"])),
         },
-        (item) => stringValue(item.rawContent),
+        (item) => stringValue(item.raw_content),
         format,
       )
     })

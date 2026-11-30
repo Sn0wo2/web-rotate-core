@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { TARGET_USER_AGENT } from "../../shared/http"
-import { requireKey, sdkRequest } from "../utils"
+import { sdkRequest, TARGET_USER_AGENT } from "../../shared/http"
+import { requireKey } from "../utils"
 import type { FetchProvider } from "./types"
 import { fetchOne, providerResult } from "./utils"
 
@@ -13,14 +13,13 @@ const settingsSchema = z.looseObject({
   extraction_ephemeral_template: z.record(z.string(), z.unknown()).optional(),
   screenshots: z.record(z.string(), z.string()).optional(),
 })
-type ScrapflyFetchSettings = z.output<typeof settingsSchema>
 
 export const scrapfly = {
-  id: "scrapfly",
+  id: "scrapfly" as const,
   weight: 86.8,
   formats: ["html", "markdown", "text"],
   options: settingsSchema,
-  run: fetchOne<ScrapflyFetchSettings>(async ({ settings, key, url, signal, format, globals }) => {
+  run: fetchOne(async ({ settings, key, url, signal, format, globals }) => {
     const { ScrapeConfig, ScrapflyClient } = await import("scrapfly-sdk")
     const client = new ScrapflyClient({
       key: requireKey("scrapfly", key),
@@ -42,4 +41,4 @@ export const scrapfly = {
     )
     return providerResult(result instanceof Response ? undefined : result.result.content, format)
   }),
-} satisfies FetchProvider<ScrapflyFetchSettings>
+} satisfies FetchProvider<z.output<typeof settingsSchema>>

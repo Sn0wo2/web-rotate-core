@@ -1,14 +1,87 @@
-import { clamp } from "es-toolkit/math"
+import { fileTypeFromBuffer } from "file-type"
 import pMap from "p-map"
-import { HTTPError, readBodyLimited, TARGET_USER_AGENT } from "../../shared/http"
+import { HTTPError, readBodyLimited, TARGET_USER_AGENT, timedSignal, webURL } from "../../shared/http"
 import type { FetchPage, FetchProvider } from "./types"
-import { fetchManualRedirects } from "./utils"
+import { errorPage } from "./utils"
 
 const CHARSET_PATTERN = /charset\s*=\s*["']?([^;"'\s]+)/i
 const HTML_TAG_PATTERN = /<\/?[a-z][\w:-]*(?:\s[^<>]*?)?>/i
+const MAX_IMAGE_BASE64_LENGTH = 5 * 1024 * 1024
+const IMAGE_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "image/bmp",
+  "image/tiff",
+  "image/x-icon",
+  "image/avif",
+  "image/heic",
+  "image/heif",
+])
+
+async function fetchManualRedirects(
+  url: string,
+  signal: AbortSignal,
+  accept: string,
+  label: string,
+  validationLabel: string,
+  maxRedirects: number,
+) {
+  const requestSignal = timedSignal(signal)
+  let currentURL = url
+  for (let redirect = 0; ; redirect++) {
+    if (!webURL(currentURL)) throw new Error(`${validationLabel}: only credential-free http(s) URLs are supported`)
+    const response = await fetch(currentURL, {
+      headers: { Accept: accept, "User-Agent": TARGET_USER_AGENT },
+      redirect: "manual",
+      signal: requestSignal,
+    })
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get("location")
+      await response.body?.cancel()
+      if (!location) throw new Error(`${label} redirect has no location`)
+      if (redirect >= maxRedirects) throw new Error(`${label} exceeded the redirect limit`)
+      try {
+        currentURL = new URL(location, currentURL).toString()
+      } catch (error) {
+        throw new Error(`${label} returned an invalid redirect location`, { cause: error })
+      }
+      continue
+    }
+    if (!response.ok) {
+      await response.body?.cancel()
+      throw new HTTPError(response.status, `${label} HTTP ${response.status}`)
+    }
+    const contentType = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() ?? ""
+    return { response, url: currentURL, contentType }
+  }
+}
+
+export async function fetchImage(url: string, signal: AbortSignal) {
+  const {
+    response,
+    url: finalURL,
+    contentType,
+  } = await fetchManualRedirects(url, signal, "image/*,*/*;q=0.1", "native image", "web-rotate", 5)
+  if (
+    !contentType.startsWith("image/") ||
+    contentType === "image/svg+xml" ||
+    contentType === "image/vnd.fastbidsheet"
+  ) {
+    await response.body?.cancel()
+    throw new Error(`response is not a supported image (content-type "${contentType || "unknown"}")`)
+  }
+  const body = await readBodyLimited(response, Math.floor((MAX_IMAGE_BASE64_LENGTH * 3) / 4), "native image")
+  const mime = (await fileTypeFromBuffer(body))?.mime
+  if (!(mime && IMAGE_MIME_TYPES.has(mime))) throw new Error("downloaded content is not a supported image")
+  const base64 = body.toBase64()
+  if (base64.length > MAX_IMAGE_BASE64_LENGTH) throw new Error("image exceeds the 5 MB size limit")
+  return { url: finalURL, mime, base64 }
+}
 
 export const native = {
-  id: "native",
+  id: "native" as const,
   weight: 0,
   keyless: true,
   formats: ["text", "html"],
@@ -17,18 +90,18 @@ export const native = {
       urls,
       async (url): Promise<FetchPage> => {
         try {
-          const { response, url: currentURL } = await fetchManualRedirects(
+          const {
+            response,
+            url: finalURL,
+            contentType,
+          } = await fetchManualRedirects(
             url,
             signal,
-            {
-              Accept: "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8",
-              "User-Agent": TARGET_USER_AGENT,
-            },
+            "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8",
             "local webfetch",
             "webfetch-rotate",
             10,
           )
-          const contentType = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() ?? ""
           if (
             contentType &&
             !contentType.startsWith("text/") &&
@@ -51,7 +124,7 @@ export const native = {
           if (!body.trim()) throw new Error("empty content")
           return {
             url,
-            ...(currentURL !== url ? { finalURL: currentURL } : {}),
+            ...(finalURL === url ? {} : { finalURL }),
             provider: "native",
             metadata: { contentType, status: response.status },
             content: body,
@@ -59,20 +132,9 @@ export const native = {
           }
         } catch (error) {
           if (signal.aborted) throw error
-          return {
-            url,
-            error: error instanceof Error ? error.message : String(error),
-            ...(error instanceof HTTPError
-              ? {
-                  metadata: {
-                    httpStatus: error.status,
-                    retryable: error.retryable,
-                  },
-                }
-              : {}),
-          }
+          return errorPage(url, error)
         }
       },
-      { concurrency: clamp(globals.concurrency, 1, 16), signal },
+      { concurrency: globals.concurrency, signal },
     ),
 } satisfies FetchProvider

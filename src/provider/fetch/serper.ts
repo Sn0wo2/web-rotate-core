@@ -5,10 +5,10 @@ import type { FetchProvider } from "./types"
 import { fetchOne, providerResult } from "./utils"
 
 export const serper = {
-  id: "serper",
+  id: "serper" as const,
   weight: 60,
   formats: ["markdown", "text"],
-  run: fetchOne<Record<string, unknown>>(async ({ settings, key, url, signal, format }) => {
+  run: fetchOne(async ({ settings, key, url, signal, format }) => {
     const payload = await apiJSON("https://scrape.serper.dev", signal, {
       headers: { "X-API-Key": requireKey("serper", key) },
       body: {

@@ -1,15 +1,14 @@
 import get from "es-toolkit/compat/get"
-import { stringValue } from "../../shared/config"
 import { apiJSON } from "../../shared/http"
-import { requireKey } from "../utils"
+import { requireKey, stringValue } from "../utils"
 import type { FetchProvider } from "./types"
 import { fetchOne, providerResult } from "./utils"
 
 export const linkup = {
-  id: "linkup",
+  id: "linkup" as const,
   weight: 64,
   formats: ["markdown"],
-  run: fetchOne<Record<string, unknown>>(async ({ settings, key, url, signal }) => {
+  run: fetchOne(async ({ settings, key, url, signal }) => {
     const {
       url: fetchURL,
       mode,
@@ -24,17 +23,13 @@ export const linkup = {
       key: requireKey("linkup", key),
       body: {
         url: fetchURL,
-        ...(mode !== undefined ? { mode } : {}),
-        ...(renderJs !== undefined ? { renderJs } : {}),
-        ...(includeRawContent !== undefined ? { includeRawContent } : {}),
-        ...(includeRawHtml !== undefined ? { includeRawHtml } : {}),
-        ...(extractImages !== undefined ? { extractImages } : {}),
-        ...(schema !== undefined
-          ? {
-              schema: typeof schema === "string" ? schema : JSON.stringify(schema),
-            }
-          : {}),
-        ...(instructions !== undefined ? { instructions } : {}),
+        mode,
+        renderJs,
+        includeRawContent,
+        includeRawHtml,
+        extractImages,
+        schema: schema === undefined || typeof schema === "string" ? schema : JSON.stringify(schema),
+        instructions,
       },
     })
     return providerResult(stringValue(get(response, "content")) ?? stringValue(get(response, "markdown")), "markdown")
