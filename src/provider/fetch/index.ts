@@ -16,6 +16,7 @@ import { native } from "./native"
 import { nimble } from "./nimble"
 import { octen } from "./octen"
 import { parallel } from "./parallel"
+import { radius } from "./radius"
 import { scrapfly } from "./scrapfly"
 import { scrapingant } from "./scrapingant"
 import { scrapingbee } from "./scrapingbee"
@@ -28,6 +29,7 @@ import { zhipu } from "./zhipu"
 export const FETCH_PROVIDERS = [
   tavily,
   parallel,
+  radius,
   you,
   exa,
   hyperbrowser,

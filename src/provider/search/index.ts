@@ -20,6 +20,7 @@ import { octen } from "./octen"
 import { openai } from "./openai"
 import { parallel } from "./parallel"
 import { perplexity } from "./perplexity"
+import { radius } from "./radius"
 import { scrapingbee } from "./scrapingbee"
 import { searxng } from "./searxng"
 import { serper } from "./serper"
@@ -33,6 +34,7 @@ export const SEARCH_PROVIDERS = [
   octen,
   tavily,
   parallel,
+  radius,
   you,
   nimble,
   exa,

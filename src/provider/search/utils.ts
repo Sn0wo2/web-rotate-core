@@ -19,6 +19,7 @@ const PUBLISHED_KEYS = [
   "publishedAt",
   "published_at",
   "publish_date",
+  "publishDate",
   "published",
   "time_published",
   "dateCreated",

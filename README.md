@@ -42,6 +42,7 @@ The default weights are based on the [WebSearch Rank Index](./benchmark/websearc
 - [Exa](https://exa.ai) `Keyless`
 - [Octen](https://octen.ai)
 - [Parallel](https://parallel.ai) `Keyless`
+- [Radius](https://radius.earendil.com)
 - [Brave Search](https://brave.com/search/api)
 - [You.com](https://you.com)
 - [Nimble](https://nimbleway.com)
@@ -74,6 +75,7 @@ The default weights are based on the [WebSearch Rank Index](./benchmark/websearc
 - [ScrapingBee](https://www.scrapingbee.com)
 - [Firecrawl](https://www.firecrawl.dev) `Keyless`
 - [Parallel](https://parallel.ai) `Keyless`
+- [Radius](https://radius.earendil.com)
 - [Apify](https://apify.com)
 - [Exa](https://exa.ai)
 - [Bright Data](https://brightdata.com)

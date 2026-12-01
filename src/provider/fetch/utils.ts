@@ -13,6 +13,7 @@ const CONTENT_KEYS = new Set([
   "markdown",
   "raw_content",
   "full_content",
+  "fullContent",
   "excerpts",
   "url",
   "title",
