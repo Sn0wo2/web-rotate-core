@@ -16,6 +16,7 @@ import { keenable } from "./keenable"
 import { linkup } from "./linkup"
 import { native } from "./native"
 import { nimble } from "./nimble"
+import { nous } from "./nous"
 import { octen } from "./octen"
 import { openai } from "./openai"
 import { parallel } from "./parallel"
@@ -41,6 +42,7 @@ export const SEARCH_PROVIDERS = [
   brave,
   hyperbrowser,
   firecrawl,
+  nous,
   tinyfish,
   keenable,
   serper,

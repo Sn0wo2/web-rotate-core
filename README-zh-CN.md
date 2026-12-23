@@ -48,6 +48,7 @@
 - [Nimble](https://nimbleway.com)
 - [OpenAI](https://openai.com)
 - [Firecrawl](https://www.firecrawl.dev) `Keyless`
+- [Nous Portal](https://portal.nousresearch.com)
 - [TinyFish](https://www.tinyfish.ai)
 - [DeepSeek](https://www.deepseek.com)
 - [Linkup](https://www.linkup.so)
@@ -74,6 +75,7 @@
 - [ScrapFly](https://scrapfly.io)
 - [ScrapingBee](https://www.scrapingbee.com)
 - [Firecrawl](https://www.firecrawl.dev) `Keyless`
+- [Nous Portal](https://portal.nousresearch.com)
 - [Parallel](https://parallel.ai) `Keyless`
 - [Radius](https://radius.earendil.com)
 - [Apify](https://apify.com)

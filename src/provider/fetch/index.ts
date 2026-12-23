@@ -14,6 +14,7 @@ import { keenable } from "./keenable"
 import { linkup } from "./linkup"
 import { native } from "./native"
 import { nimble } from "./nimble"
+import { nous } from "./nous"
 import { octen } from "./octen"
 import { parallel } from "./parallel"
 import { radius } from "./radius"
@@ -34,6 +35,7 @@ export const FETCH_PROVIDERS = [
   exa,
   hyperbrowser,
   firecrawl,
+  nous,
   tinyfish,
   jina,
   keenable,
