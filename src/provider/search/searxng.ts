@@ -1,6 +1,7 @@
 import { clamp } from "es-toolkit/math"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
+
 import { apiBase, apiJSON, HTTPError } from "../../shared/http"
 import { stringValue, urlParams } from "../utils"
 import type { SearchProvider } from "./types"

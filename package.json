@@ -8,7 +8,6 @@
     "type": "git",
     "url": "git+https://github.com/Sn0wo2/web-rotate-core.git"
   },
-  "packageManager": "bun@1.4.4",
   "files": [
     "src",
     "LICENSE"
@@ -21,8 +20,8 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "lint": "biome check --error-on-warnings .",
-    "lint:fix": "biome check --write --error-on-warnings .",
+    "lint": "oxlint --type-aware --deny-warnings && oxfmt --check",
+    "lint:fix": "oxlint --type-aware --fix --deny-warnings && oxfmt --write",
     "security": "bun audit --registry=https://registry.npmjs.org --ignore=GHSA-w5hq-g745-h8pq",
     "ci": "bun run lint && bun run check && bun run security",
     "release": "goreleaser release --clean",
@@ -137,7 +136,6 @@
     "@ai-sdk/google": "^4.0.112",
     "@ai-sdk/openai": "^4.0.109",
     "@ai-sdk/xai": "^5.0.39",
-    "@biomejs/biome": "^2.6.6",
     "@extractus/article-extractor": "^9.0.1",
     "@firecrawl/html-extractor": "^0.1.2",
     "@hyperbrowser/sdk": "^1.4.1",
@@ -159,10 +157,13 @@
     "keenable": "~0.1.4",
     "linkedom": "~0.18.15",
     "marked": "^18.1.3",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "scrapfly-sdk": "~0.12.0",
     "trafilatura": "^0.2.0",
     "turndown": "^7.2.5",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "overrides": {
     "form-data": "^4.0.6",

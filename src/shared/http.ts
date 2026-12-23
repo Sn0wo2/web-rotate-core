@@ -10,15 +10,14 @@ export const TARGET_USER_AGENT =
 export const INVALID_REQUEST_STATUSES: ReadonlySet<unknown> = new Set([400, 404, 405, 406, 413, 414, 415, 422])
 
 export class HTTPError extends Error {
+  readonly status: number
   readonly retryable: boolean
   readonly invalidRequest: boolean
 
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
+  constructor(status: number, message: string) {
     super(message)
     this.name = "HTTPError"
+    this.status = status
     this.retryable = [408, 425, 429].includes(status) || status >= 500
     this.invalidRequest = INVALID_REQUEST_STATUSES.has(status)
   }
@@ -131,7 +130,11 @@ export async function sdkRequest<T>(
   gate.throwIfAborted()
   try {
     return await new Promise<T>((resolve, reject) => {
-      gate.addEventListener("abort", () => reject(gate.reason), { once: true })
+      gate.addEventListener(
+        "abort",
+        () => reject(gate.reason instanceof Error ? gate.reason : new Error("Request aborted", { cause: gate.reason })),
+        { once: true },
+      )
       run(gate).then(resolve, reject)
     })
   } catch (error) {

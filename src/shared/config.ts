@@ -2,12 +2,12 @@ import { LRUCache } from "lru-cache"
 import { z } from "zod"
 
 export class RotateConfigError extends Error {
-  constructor(
-    message: string,
-    readonly code: "configuration" | "unsupported-provider" = "configuration",
-  ) {
+  readonly code: "configuration" | "unsupported-provider"
+
+  constructor(message: string, code: "configuration" | "unsupported-provider" = "configuration") {
     super(message)
     this.name = "RotateConfigError"
+    this.code = code
   }
 }
 

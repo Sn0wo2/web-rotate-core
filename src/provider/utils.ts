@@ -1,4 +1,5 @@
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
+
 import { checkedResponseText, timedSignal } from "../shared/http"
 
 export function stringValue(value: unknown) {
@@ -49,7 +50,15 @@ export function urlParams(endpoint: URL, options: Record<string, unknown>) {
   for (const [name, value] of Object.entries(options)) {
     if (value == null) continue
     if (Array.isArray(value)) for (const item of value) endpoint.searchParams.append(name, String(item))
-    else endpoint.searchParams.set(name, isRecord(value) ? JSON.stringify(value) : String(value))
+    else {
+      const text =
+        typeof value === "string"
+          ? value
+          : typeof value === "number" || typeof value === "boolean" || typeof value === "bigint"
+            ? value.toString()
+            : (JSON.stringify(value) ?? "")
+      endpoint.searchParams.set(name, text)
+    }
   }
   return endpoint
 }
@@ -74,11 +83,16 @@ export async function scrapingbeeRequest(
       endpoint.searchParams.set(name, JSON.stringify(value))
     } else if (Array.isArray(value)) {
       for (const item of value) if (item != null) endpoint.searchParams.append(`${name}[]`, String(item))
+    } else if (name === "js_snippet" && typeof value === "string") {
+      endpoint.searchParams.set(name, new TextEncoder().encode(value).toBase64())
     } else {
-      endpoint.searchParams.set(
-        name,
-        name === "js_snippet" && typeof value === "string" ? new TextEncoder().encode(value).toBase64() : String(value),
-      )
+      const text =
+        typeof value === "string"
+          ? value
+          : typeof value === "number" || typeof value === "boolean" || typeof value === "bigint"
+            ? value.toString()
+            : (JSON.stringify(value) ?? "")
+      endpoint.searchParams.set(name, text)
     }
   }
   const response = await fetch(endpoint, {

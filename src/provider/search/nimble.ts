@@ -1,4 +1,5 @@
 import { clamp } from "es-toolkit/math"
+
 import { apiJSON } from "../../shared/http"
 import type { SearchProvider } from "./types"
 import { searchResponse } from "./utils"

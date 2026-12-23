@@ -1,4 +1,5 @@
 import type { z } from "zod"
+
 import type { CleanupEngine, Globals } from "../shared/config"
 
 export type URLList = [string, ...string[]]

@@ -1,6 +1,7 @@
 import { mapKeys, pick } from "es-toolkit/object"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { snakeCase } from "es-toolkit/string"
+
 import { apiJSON, REQUEST_TIMEOUT_MS } from "../../shared/http"
 import { MCP_FETCH_TIMEOUT_MS, mcpJSON } from "../mcp"
 import { stringValue } from "../utils"
@@ -27,6 +28,8 @@ export const tavily = {
       })
     }
     const { timeout, sessionId, humanId, clientName, ...options } = settings
+    const header = (name: string, value: unknown) =>
+      typeof value === "string" || typeof value === "number" ? { [name]: String(value) } : {}
     return await fetchBatches(urls, 20, globals, signal, async (batch) => {
       const response = await apiJSON("https://api.tavily.com/extract", signal, {
         key,
@@ -44,9 +47,9 @@ export const tavily = {
                 "X-Tavily-Access-Mode": "keyless",
                 "X-Client-Source": "tavily-js-keyless",
               }),
-          ...(sessionId ? { "X-Session-Id": String(sessionId) } : {}),
-          ...(humanId ? { "X-Human-Id": String(humanId) } : {}),
-          ...(clientName ? { "X-Client-Name": String(clientName) } : {}),
+          ...header("X-Session-Id", sessionId),
+          ...header("X-Human-Id", humanId),
+          ...header("X-Client-Name", clientName),
         },
         timeoutMs:
           typeof timeout === "number" && timeout > 0

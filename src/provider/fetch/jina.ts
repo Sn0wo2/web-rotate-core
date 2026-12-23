@@ -1,4 +1,5 @@
 import { z } from "zod"
+
 import { checkedResponseText, TARGET_USER_AGENT, USER_AGENT } from "../../shared/http"
 import type { FetchProvider } from "./types"
 import { fetchOne, providerResult } from "./utils"

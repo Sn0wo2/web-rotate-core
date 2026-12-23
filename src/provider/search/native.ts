@@ -1,5 +1,6 @@
 import { clamp } from "es-toolkit/math"
 import pMap from "p-map"
+
 import { checkedResponseText, HTTPError, timedSignal } from "../../shared/http"
 import type { SearchProvider, SearchResult } from "./types"
 

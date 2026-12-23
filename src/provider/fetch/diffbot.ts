@@ -1,4 +1,5 @@
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
+
 import { apiJSON } from "../../shared/http"
 import { requireKey, urlParams } from "../utils"
 import type { FetchProvider } from "./types"

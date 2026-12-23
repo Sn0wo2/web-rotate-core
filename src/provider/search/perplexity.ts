@@ -2,6 +2,7 @@ import get from "es-toolkit/compat/get"
 import { clamp } from "es-toolkit/math"
 import pMap from "p-map"
 import { z } from "zod"
+
 import { apiJSON } from "../../shared/http"
 import { requireKey } from "../utils"
 import type { SearchProvider } from "./types"
@@ -22,7 +23,7 @@ export const perplexity = {
   run: async ({ settings, key, queries, signal, globals }) => {
     const { api, search_context_size, ...options } = settings
     if (api === "answer") {
-      const { search_type, max_tokens_per_page, model, ...answerOptions } = options
+      const { search_type: _search_type, max_tokens_per_page: _max_tokens_per_page, model, ...answerOptions } = options
       const responses = await pMap(
         queries,
         async (query) => {

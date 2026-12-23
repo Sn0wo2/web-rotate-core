@@ -1,5 +1,6 @@
 import { fileTypeFromBuffer } from "file-type"
 import pMap from "p-map"
+
 import { HTTPError, readBodyLimited, TARGET_USER_AGENT, timedSignal, webURL } from "../../shared/http"
 import type { FetchPage, FetchProvider } from "./types"
 import { errorPage } from "./utils"

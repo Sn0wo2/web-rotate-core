@@ -2,6 +2,7 @@ import { compact } from "es-toolkit/array"
 import { clamp } from "es-toolkit/math"
 import { pick } from "es-toolkit/object"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
+
 import { webURL } from "../../shared/http"
 import type { ModelResult } from "../ai"
 import { modelMetadata } from "../ai"
@@ -192,7 +193,7 @@ export function modelSearchResponse(result: ModelResult): SearchResponse {
         })
       }
     }
-    position = offset + [...part.text].length
+    position = offset + Array.from(part.text).length
     index++
   }
   const sources = [

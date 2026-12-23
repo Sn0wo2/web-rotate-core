@@ -2,6 +2,7 @@ import type { generateText, ToolSet } from "ai"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { camelCase } from "es-toolkit/string"
 import { z } from "zod"
+
 import { sdkRequest, USER_AGENT } from "../shared/http"
 import { requireKey } from "./utils"
 
@@ -30,7 +31,8 @@ export function modelClient(provider: string, key: string | undefined, settings:
 export function webSearchFetch(error: string, patch: (tool: Record<string, unknown>) => Record<string, unknown>) {
   return Object.assign(
     (input: RequestInfo | URL, init?: RequestInit) => {
-      const body: unknown = JSON.parse(String(init?.body))
+      if (typeof init?.body !== "string") throw new Error(error)
+      const body: unknown = JSON.parse(init.body)
       if (!(isRecord(body) && Array.isArray(body.tools))) throw new Error(error)
       body.tools = body.tools.map((tool) => (isRecord(tool) && tool.type === "web_search" ? patch(tool) : tool))
       return fetch(input, { ...init, body: JSON.stringify(body) })

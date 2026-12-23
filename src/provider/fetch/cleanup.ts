@@ -93,7 +93,7 @@ async function htmlToMarkdown(html: string, url: string) {
   const markdown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" })
     .use(gfm)
     .keep(["table"])
-    .turndown(document.toString())
+    .turndown(document.documentElement.outerHTML)
   if (!markdown.trim()) throw new Error("no markdown content")
   return markdown
 }

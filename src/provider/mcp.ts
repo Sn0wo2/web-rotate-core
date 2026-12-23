@@ -1,4 +1,5 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js"
+
 import pkg from "../../package.json" with { type: "json" }
 import { REQUEST_TIMEOUT_MS, timedSignal } from "../shared/http"
 

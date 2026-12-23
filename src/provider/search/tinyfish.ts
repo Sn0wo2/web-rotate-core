@@ -1,4 +1,5 @@
 import { mapValues } from "es-toolkit/object"
+
 import { apiJSON } from "../../shared/http"
 import { requireKey, urlParams } from "../utils"
 import type { SearchProvider } from "./types"

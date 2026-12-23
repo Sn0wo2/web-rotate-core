@@ -1,6 +1,7 @@
 import { clamp } from "es-toolkit/math"
 import pMap from "p-map"
 import { z } from "zod"
+
 import { apiJSON } from "../../shared/http"
 import { mcpJSON } from "../mcp"
 import { requireKey } from "../utils"
@@ -32,7 +33,7 @@ export const parallel = {
   batchSize: Infinity,
   options: settingsSchema,
   run: async ({ settings, key, queries, signal, globals }) => {
-    const { api, mode, advanced_settings, max_results, processor, ...options } = settings
+    const { api, mode, advanced_settings, max_results, processor: _processor, ...options } = settings
     if (api === "answer") {
       const apiKey = requireKey("parallel", key)
       const payloads = await pMap(

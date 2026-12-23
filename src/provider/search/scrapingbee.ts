@@ -1,5 +1,6 @@
 import { pick } from "es-toolkit/object"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
+
 import { USER_AGENT } from "../../shared/http"
 import { scrapingbeeRequest, stringValue } from "../utils"
 import type { SearchProvider } from "./types"

@@ -2,6 +2,7 @@ import get from "es-toolkit/compat/get"
 import { clamp } from "es-toolkit/math"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
+
 import { apiJSON, checkedResponseText, timedSignal, USER_AGENT } from "../../shared/http"
 import { requireKey, stringValue, urlParams } from "../utils"
 import type { SearchProvider } from "./types"

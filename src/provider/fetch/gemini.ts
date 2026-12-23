@@ -1,6 +1,7 @@
 import get from "es-toolkit/compat/get"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import type { z } from "zod"
+
 import { modelClient, modelGenerate, modelMetadata, modelProviderOptions, modelSettingsSchema } from "../ai"
 import type { FetchProvider } from "./types"
 import { fetchOne, normalizeFetchURL, providerResult } from "./utils"
@@ -32,18 +33,16 @@ export const gemini = {
     if (result.finishReason !== "stop")
       throw new Error(`URL context generation did not complete: ${result.finishReason}`)
     const retrievals: unknown = get(result.finalStep.providerMetadata, "google.urlContextMetadata.urlMetadata")
-    if (
-      !(
-        Array.isArray(retrievals) &&
-        retrievals.some(
-          (retrieval: unknown) =>
-            isRecord(retrieval) &&
-            retrieval.urlRetrievalStatus === "URL_RETRIEVAL_STATUS_SUCCESS" &&
-            typeof retrieval.retrievedUrl === "string" &&
-            normalizeFetchURL(retrieval.retrievedUrl) === requestedURL,
-        )
+    if (!(
+      Array.isArray(retrievals) &&
+      retrievals.some(
+        (retrieval: unknown) =>
+          isRecord(retrieval) &&
+          retrieval.urlRetrievalStatus === "URL_RETRIEVAL_STATUS_SUCCESS" &&
+          typeof retrieval.retrievedUrl === "string" &&
+          normalizeFetchURL(retrieval.retrievedUrl) === requestedURL,
       )
-    )
+    ))
       throw new Error("URL context did not successfully retrieve the requested URL")
     return providerResult(result.finalStep.text, format, { ...modelMetadata(result), modelGenerated: true })
   }),

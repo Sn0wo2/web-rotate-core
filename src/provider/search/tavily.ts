@@ -1,6 +1,7 @@
 import { clamp } from "es-toolkit/math"
 import { mapKeys } from "es-toolkit/object"
 import { snakeCase } from "es-toolkit/string"
+
 import { apiJSON, REQUEST_TIMEOUT_MS } from "../../shared/http"
 import { mcpJSON } from "../mcp"
 import { requireKey } from "../utils"
@@ -39,6 +40,8 @@ export const tavily = {
       ...options
     } = providerSettings
     const requestOptions = mapKeys(options, (_, name) => snakeCase(name))
+    const header = (name: string, value: unknown) =>
+      typeof value === "string" || typeof value === "number" ? { [name]: String(value) } : {}
     const payload = await apiJSON("https://api.tavily.com/search", signal, {
       key,
       body: {
@@ -60,9 +63,9 @@ export const tavily = {
               "X-Tavily-Access-Mode": "keyless",
               "X-Client-Source": "tavily-js-keyless",
             }),
-        ...(clientName ? { "X-Client-Name": String(clientName) } : {}),
-        ...(sessionId ? { "X-Session-Id": String(sessionId) } : {}),
-        ...(humanId ? { "X-Human-Id": String(humanId) } : {}),
+        ...header("X-Client-Name", clientName),
+        ...header("X-Session-Id", sessionId),
+        ...header("X-Human-Id", humanId),
       },
       timeoutMs:
         typeof timeout === "number" && timeout > 0 ? Math.min(REQUEST_TIMEOUT_MS, timeout * 1000) : REQUEST_TIMEOUT_MS,

@@ -1,6 +1,7 @@
 import { clamp } from "es-toolkit/math"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
+
 import { apiJSON } from "../../shared/http"
 import { firstList } from "../utils"
 import type { SearchProvider } from "./types"
@@ -15,7 +16,6 @@ export const firecrawl = {
   keylessEnabled: (settings) => settings.keyless !== false,
   options: settingsSchema,
   run: async ({ settings, key, queries, signal, globals }) => {
-    const { keyless, ...options } = settings
     const {
       query: configuredQuery,
       toolDetail,
@@ -35,7 +35,7 @@ export const firecrawl = {
       threatProtection,
       integration,
       origin,
-    } = options
+    } = settings
     const query = configuredQuery === undefined ? queries[0] : configuredQuery
     if (!(query && (query as string).trim())) throw new Error("Query cannot be empty")
     const payload = await apiJSON("https://api.firecrawl.dev/v2/search", signal, {

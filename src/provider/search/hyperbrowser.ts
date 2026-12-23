@@ -1,4 +1,5 @@
 import get from "es-toolkit/compat/get"
+
 import { sdkRequest } from "../../shared/http"
 import { requireKey } from "../utils"
 import type { SearchProvider } from "./types"
