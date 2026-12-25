@@ -7,7 +7,8 @@ import { searchResponse } from "./utils"
 
 export const keenable = {
   id: "keenable" as const,
-  weight: 60,
+  weight: 83,
+  weightFor: (settings) => (settings.mode === "realtime" ? 82 : undefined),
   keyless: true,
   run: async ({ settings, key, queries, signal, globals }) => {
     const { Keenable } = await import("keenable")

@@ -34,7 +34,7 @@ export const gemini = {
     const google = createGoogleGenerativeAI(modelClient("gemini", key, settings))
     return modelSearchResponse(
       await modelGenerate(settings, signal, {
-        model: google(settings.model?.trim() || "gemini-2.5-flash"),
+        model: google(settings.model?.trim() || "gemini-3.5-flash"),
         system: searchInstructions(settings, globals.searchResults),
         prompt: queries[0],
         tools: {

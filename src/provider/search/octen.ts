@@ -9,7 +9,8 @@ import { answerResponse, searchResponse } from "./utils"
 
 export const octen = {
   id: "octen" as const,
-  weight: 77,
+  weight: 82,
+  weightFor: (settings) => (settings.api === "premier" ? 86 : undefined),
   run: async ({ settings, key, queries, signal, globals }) => {
     const { api, ...searchSettings } = settings
     if (api === "answer") {
@@ -19,7 +20,8 @@ export const octen = {
           model: typeof settings.model === "string" ? settings.model : "anthropic/claude-sonnet-4.6",
           messages: [{ role: "user", content: queries[0] }],
           stream: false,
-          mode: "full",
+          mode: settings.mode ?? "full",
+          web_search_options: settings.web_search_options,
         },
       })
       const searchResults = isRecord(payload) ? payload.search_results : undefined
@@ -42,16 +44,20 @@ export const octen = {
       return answerResponse(payload, sources, get(payload, "choices.0.message.content"))
     }
 
-    const payload = await apiJSON("https://api.octen.ai/search", signal, {
-      key,
-      body: {
-        highlight: { enable: true, max_tokens: 300 },
-        format: "text",
-        ...searchSettings,
-        query: queries[0],
-        count: clamp(globals.searchResults, 1, 100),
+    const payload = await apiJSON(
+      api === "premier" ? "https://api.octen.ai/search-premier" : "https://api.octen.ai/search",
+      signal,
+      {
+        key,
+        body: {
+          highlight: { enable: true, max_tokens: 300 },
+          result_type: "dynamic",
+          ...searchSettings,
+          query: queries[0],
+          count: clamp(globals.searchResults, 1, 100),
+        },
       },
-    })
+    )
     return searchResponse(payload, get(payload, "data.results"))
   },
 } satisfies SearchProvider

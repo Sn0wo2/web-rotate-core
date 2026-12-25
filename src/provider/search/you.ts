@@ -4,6 +4,7 @@ import { pick } from "es-toolkit/object"
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 
 import { apiJSON } from "../../shared/http"
+import { mcpJSON } from "../mcp"
 import { requireKey } from "../utils"
 import type { SearchProvider } from "./types"
 import { answerResponse, searchResponse } from "./utils"
@@ -11,6 +12,9 @@ import { answerResponse, searchResponse } from "./utils"
 export const you = {
   id: "you" as const,
   weight: 74,
+  keyless: true,
+  keylessEnabled: (settings) =>
+    settings.api !== "answer" && Object.keys(settings).every((name) => name === "api" || name === "freshness"),
   run: async ({ settings, key, queries, signal, globals }) => {
     const { api, ...searchSettings } = settings
     if (api === "answer") {
@@ -46,21 +50,33 @@ export const you = {
     }
 
     const extraction = isRecord(settings.extraction) ? settings.extraction : {}
-    const payload = await apiJSON("https://ydc-index.io/v1/search", signal, {
-      label: "you",
-      body: {
-        safesearch: "moderate",
-        ...searchSettings,
-        extraction: {
-          extraction_mode: "highlights",
-          ...(globals.cacheWindowSeconds === 0 ? { extraction_mode: "full_page", extraction_source: "fetch" } : {}),
-          ...extraction,
-        },
-        query: queries[0],
-        count: clamp(globals.searchResults, 1, 100),
-      },
-      headers: { "X-API-Key": requireKey("you", key) },
-    })
+    const payload = !key
+      ? await mcpJSON(
+          "https://api.you.com/mcp/free",
+          {},
+          "you-search",
+          {
+            query: queries[0],
+            count: clamp(globals.searchResults, 1, 100),
+            freshness: settings.freshness,
+          },
+          signal,
+        )
+      : await apiJSON("https://ydc-index.io/v1/search", signal, {
+          label: "you",
+          body: {
+            safesearch: "moderate",
+            ...searchSettings,
+            extraction: {
+              extraction_mode: "highlights",
+              ...(globals.cacheWindowSeconds === 0 ? { extraction_mode: "full_page", extraction_source: "fetch" } : {}),
+              ...extraction,
+            },
+            query: queries[0],
+            count: clamp(globals.searchResults, 1, 100),
+          },
+          headers: { "X-API-Key": key },
+        })
     const grouped = isRecord(payload) && isRecord(payload.results) ? payload.results : {}
     const items = (
       Array.isArray(payload)

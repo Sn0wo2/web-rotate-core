@@ -11,6 +11,7 @@ import { answerResponse, searchResponse } from "./utils"
 
 const settingsSchema = z.looseObject({
   api: z.enum(["search", "answer"]).optional(),
+  objective: z.string().trim().min(1).max(4096).optional(),
   contents: z.record(z.string(), z.unknown()).optional(),
 })
 const MCP_RESULT_SEPARATOR = /\n\n---\n\n/
@@ -21,12 +22,12 @@ const PUBLISHED_LINE = /^Published:\s*(.+)$/m
 
 export const exa = {
   id: "exa" as const,
-  weight: 80,
+  weight: 82,
   keyless: true,
   keylessEnabled: (settings) => settings.api !== "answer",
   options: settingsSchema,
   run: async ({ settings, key, queries, signal, globals }) => {
-    const { api, ...options } = settings
+    const { api, objective, ...options } = settings
     if (api === "answer") {
       const { default: Exa } = await import("exa-js")
       const client = new Exa(requireKey("exa", key))
@@ -48,11 +49,15 @@ export const exa = {
         "https://mcp.exa.ai/mcp",
         {},
         "web_search_exa",
-        { query: queries[0], numResults: clamp(globals.searchResults, 1, 100) },
+        {
+          query: queries[0],
+          objective: objective ?? queries[0].slice(0, 4096),
+          numResults: clamp(globals.searchResults, 1, 100),
+        },
         signal,
       )
       if (result.structuredContent != null) return searchResponse(result.structuredContent)
-      const text = result.content.find((part) => part.type === "text")?.text
+      const text = result.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n\n---\n\n")
       const blocks: Record<string, unknown>[] = []
       for (const block of text?.split(MCP_RESULT_SEPARATOR) ?? []) {
         const url = block.match(URL_LINE)?.[1]?.trim()

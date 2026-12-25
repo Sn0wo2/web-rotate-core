@@ -15,6 +15,7 @@ const settingsSchema = z.looseObject({
   processor: z.unknown().optional(),
   advanced_settings: z
     .looseObject({
+      max_results: z.number().optional(),
       excerpt_settings: z.record(z.string(), z.unknown()).optional(),
       fetch_policy: z
         .looseObject({
@@ -27,13 +28,23 @@ const settingsSchema = z.looseObject({
 })
 export const parallel = {
   id: "parallel" as const,
-  weight: 75,
+  weight: 82,
+  weightFor: (settings) => (settings.api !== "answer" && settings.mode === "advanced" ? 83 : undefined),
   keyless: true,
   keylessEnabled: (settings) => settings.api !== "answer",
   batchSize: Infinity,
   options: settingsSchema,
   run: async ({ settings, key, queries, signal, globals }) => {
-    const { api, mode, advanced_settings, max_results, processor: _processor, ...options } = settings
+    const {
+      api,
+      mode,
+      advanced_settings,
+      max_results,
+      processor: _processor,
+      session_id,
+      model_name,
+      ...options
+    } = settings
     if (api === "answer") {
       const apiKey = requireKey("parallel", key)
       const payloads = await pMap(
@@ -64,7 +75,7 @@ export const parallel = {
         "https://search.parallel.ai/mcp",
         {},
         "web_search",
-        { objective: queries[0], search_queries: queries },
+        { objective: options.objective ?? queries[0], search_queries: queries, session_id, model_name },
         signal,
       )
       return searchResponse(payload)
@@ -74,7 +85,7 @@ export const parallel = {
       body: {
         mode: mode?.trim() || "fast",
         ...options,
-        objective: queries[0],
+        objective: options.objective ?? queries[0],
         search_queries: queries,
         advanced_settings: {
           ...advanced_settings,
@@ -90,7 +101,7 @@ export const parallel = {
             max_chars_per_result: 1000,
             ...advanced_settings?.excerpt_settings,
           },
-          max_results: max_results ?? clamp(globals.searchResults, 1, 20),
+          max_results: advanced_settings?.max_results ?? max_results ?? clamp(globals.searchResults, 1, 20),
         },
       },
     })
