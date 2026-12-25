@@ -44,7 +44,7 @@
 - [Parallel](https://parallel.ai) `Keyless`
 - [Radius](https://radius.earendil.com)
 - [Brave Search](https://brave.com/search/api)
-- [You.com](https://you.com)
+- [You.com](https://you.com) `Keyless`
 - [Nimble](https://nimbleway.com)
 - [OpenAI](https://openai.com)
 - [Firecrawl](https://www.firecrawl.dev) `Keyless`
@@ -68,6 +68,39 @@
 - [Bright Data](https://brightdata.com)
 - [ScrapingBee](https://www.scrapingbee.com)
 - [HyperBrowser](https://hyperbrowser.ai)
+- [Kagi](https://kagi.com/api/docs/openapi/search/search) `kagi`
+- [Mojeek](https://docs.mojeek.com/) `mojeek`
+- [SearchApi.io](https://www.searchapi.io/docs/google) `searchapi`
+- [SerpApi](https://serpapi.com/search-api) `serpapi`
+- [Wikipedia](https://www.mediawiki.org/wiki/API:REST_API) `wikipedia` `Keyless` — 需显式配置，`language` 默认 `en`
+- [Hacker News](https://hn.algolia.com/api) `hackernews` `Keyless` — 需显式配置，可用 `sort: "date"` 按时间排序
+- [Decodo](https://help.decodo.com/docs/web-data-api-scrape-quick-start) `decodo`
+- [Epochal](https://docs.epochal.com/docs/get-started/keyless) `epochal` `Keyless` — 仅美国，需显式配置
+- [Oxylabs](https://developers.oxylabs.io/products/web-api/search) `oxylabs`
+- [Scrapingdog](https://www.scrapingdog.com/documentation/web-search-api/) `scrapingdog`
+- [腾讯元宝](https://cloud.tencent.com/document/product/1806/130615) `yuanbao` — 旗舰版密钥可配置 `edition: "flagship"`
+- [百度千帆](https://cloud.baidu.com/doc/qianfan/s/2mh4su4uy) `baidu`
+- [阿里云 IQS](https://help.aliyun.com/en/document_detail/3029866.html) `iqs`
+- [DataForSEO](https://docs.dataforseo.com/v3/serp/google/organic/live/advanced/) `dataforseo` — 密钥格式为 `login:password`
+- [ScrapeGraphAI](https://docs.scrapegraphai.com/api-reference/endpoint/search) `scrapegraphai`
+- [ValueSERP](https://docs.trajectdata.com/valueserp/search-api/overview) `valueserp`
+- [WebScrapingAPI](https://docs.webscrapingapi.com/google-search-api/google-search-engines/google-search-api) `webscrapingapi`
+- [Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) `crossref` `Keyless` — 需显式配置
+- [Europe PMC](https://europepmc.org/RestfulWebService) `europepmc` `Keyless` — 需显式配置
+- [OpenAlex](https://help.openalex.org/api/) `openalex` `Keyless` — 需显式配置
+- [Semantic Scholar](https://api.semanticscholar.org/api-docs/) `semanticscholar` `Keyless` — 需显式配置
+- [Stack Exchange](https://api.stackexchange.com/docs/advanced-search) `stackexchange` `Keyless` — 需显式配置
+- [Scale SERP](https://docs.trajectdata.com/scaleserp/search-api/overview) `scaleserp`
+- [ScrapeIt](https://docs.scrapeit.io/products/google-serp-api) `scrapeit`
+- [Serply](https://serply.io/docs/resources/google-search) `serply`
+- [SerpWow](https://docs.trajectdata.com/serpwow/search-api/getting-started/send-requests) `serpwow`
+- [Internet Archive](https://archive.org/help/aboutsearch.htm) `archive` `Keyless` — 需显式配置
+- [Wikimedia Commons](https://commons.wikimedia.org/) `commons` `Keyless` — 需显式配置
+- [GitHub](https://docs.github.com/en/rest/search/search) `github` `Keyless` — 需显式配置
+- [Maven Central](https://central.sonatype.org/search/rest-api-guide/) `maven` `Keyless` — 需显式配置
+- [npm](https://www.npmjs.com/) `npm` `Keyless` — 需显式配置
+- [Open Library](https://openlibrary.org/dev/docs/api/search) `openlibrary` `Keyless` — 需显式配置
+- [Wikidata](https://www.wikidata.org/) `wikidata` `Keyless` — 需显式配置
 - Native 内置实现 `Keyless`
 
 ### WebFetch
@@ -79,12 +112,12 @@
 - [Parallel](https://parallel.ai) `Keyless`
 - [Radius](https://radius.earendil.com)
 - [Apify](https://apify.com)
-- [Exa](https://exa.ai)
+- [Exa](https://exa.ai) `Keyless`
 - [Bright Data](https://brightdata.com)
 - [TinyFish](https://www.tinyfish.ai)
 - [Tavily](https://www.tavily.com) `Keyless`
 - [Nimble](https://nimbleway.com)
-- [You.com](https://you.com)
+- [You.com](https://you.com) `Keyless`
 - [Jina](https://jina.ai) `Keyless`
 - [Linkup](https://www.linkup.so)
 - [Diffbot](https://www.diffbot.com)
@@ -99,6 +132,30 @@
 - [Claude](https://www.anthropic.com)
 - [Gemini](https://ai.google.dev)
 - [ScrapingAnt](https://scrapingant.com)
+- [Browserless](https://docs.browserless.io/) `browserless`
+- [Cloudflare Browser Run](https://developers.cloudflare.com/browser-run/) `cloudflare` — 需配置 `accountId` 和 API 令牌
+- [Defuddle](https://defuddle.md/docs) `defuddle` `Keyless`
+- [markdown.new](https://markdown.new/) `markdownnew` `Keyless`
+- [ScraperAPI](https://docs.scraperapi.com/) `scraperapi`
+- [Zyte](https://docs.zyte.com/zyte-api/) `zyte`
+- [Browserbase](https://docs.browserbase.com/reference/api/fetch-a-page) `browserbase`
+- [Context.dev](https://docs.context.dev/) `contextdev`
+- [Crawlbase](https://crawlbase.com/docs/crawling-api) `crawlbase`
+- [Decodo](https://help.decodo.com/docs/web-data-api-scrape-quick-start) `decodo`
+- [Epochal](https://docs.epochal.com/docs/get-started/keyless) `epochal` `Keyless` — 仅美国，需显式配置
+- [Oxylabs](https://developers.oxylabs.io/products/web-api/scrape) `oxylabs`
+- [Scrape.do](https://scrape.do/documentation/) `scrapedo`
+- [Scrapingdog](https://www.scrapingdog.com/documentation/web-scraping-api/) `scrapingdog`
+- [String](https://docs.usestring.ai/) `string`
+- [ZenRows](https://docs.zenrows.com/) `zenrows`
+- [阿里云 IQS](https://help.aliyun.com/zh/document_detail/2983380.html) `iqs`
+- [ScrapeGraphAI](https://docs.scrapegraphai.com/api-reference/endpoint/scrape) `scrapegraphai`
+- [ScrapeOps](https://scrapeops.io/docs/web-scraping-api/getting-started/api-basics/) `scrapeops`
+- [ScrapingFish](https://scrapingfish.com/docs/api-reference) `scrapingfish`
+- [WebScrapingAPI](https://docs.webscrapingapi.com/current-api-reference/web-scraping-api) `webscrapingapi`
+- [ScrapeIt](https://docs.scrapeit.io/products/web-scraping/output-formats) `scrapeit`
+- [Scrapestack](https://docs.apilayer.com/scrapestack/docs/api-features) `scrapestack`
+- [ScreenshotOne](https://screenshotone.com/docs/options/) `screenshotone`
 - Native 内置实现 `Keyless`
 
 如果现有的这些提供商都没有满足你, 你也可以给 `core` 轻松扩展你自己想要的提供商

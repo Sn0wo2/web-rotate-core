@@ -4,9 +4,9 @@
 
 String publishes this benchmark, participates in it, and ranks first. **This is a vendor-run evaluation.** The [repository, leaderboard, and documentation](https://github.com/usestring/web-data-frontier-benchmark) use the MIT license.
 
-The results are dated **2026-10-30T18:48:18.489Z**. Available materials include the [dated raw JSON](https://github.com/usestring/web-data-frontier-benchmark/blob/main/official_results/benchmark-2026-10-30T18-48-18-489Z.json), [direct JSON download](https://raw.githubusercontent.com/usestring/web-data-frontier-benchmark/main/official_results/benchmark-2026-10-30T18-48-18-489Z.json), [scoring code](https://github.com/usestring/web-data-frontier-benchmark/blob/main/src/check.ts), [runner](https://github.com/usestring/web-data-frontier-benchmark/blob/main/src/runner.ts), and [targets with expected text](https://github.com/usestring/web-data-frontier-benchmark/blob/main/src/tests.const.ts).
+The results are dated **2026-11-20T17:19:35.469Z**. Available materials include the [dated raw JSON](https://github.com/usestring/web-data-frontier-benchmark/blob/main/official_results/benchmark-2026-11-20T17-19-35-469Z.json), [direct JSON download](https://raw.githubusercontent.com/usestring/web-data-frontier-benchmark/main/official_results/benchmark-2026-11-20T17-19-35-469Z.json), [scoring code](https://github.com/usestring/web-data-frontier-benchmark/blob/main/src/check.ts), [runner](https://github.com/usestring/web-data-frontier-benchmark/blob/main/src/runner.ts), and [targets with expected text](https://github.com/usestring/web-data-frontier-benchmark/blob/main/src/tests.const.ts).
 
-Recorded source check: **2026-11-06**; the README, code, and raw JSON were successfully read. The raw JSON returned HTTP 200.
+Recorded source check: **2026-12-25**; the README, code, and raw JSON were successfully read. The raw JSON returned HTTP 200.
 
 ## What it measures
 
@@ -33,6 +33,7 @@ During the source review, the downloaded JSON's public per-attempt `attempts[].s
 | Attempts per target                               | 5           |
 | Requests per provider                             | 500         |
 | Total requests                                    | 8,500       |
+| Successful requests                               | 5,597       |
 | Per-attempt success counts versus provider totals | All matched |
 
 The raw JSON includes per-attempt success flags, latency, and errors, but not the full bodies of all successful pages. It therefore cannot support an independent content-quality review of every page. See the [WebFetch index](../README.md) for all success rates and source ranks.
@@ -45,6 +46,6 @@ The WebFetch index keeps this latency score separate from success rates and does
 
 ## Conflicts of interest and limitations
 
-The publisher selects the targets and ranks its own product first. Default plans, server-side upgrades, and rendering behavior may not be fully comparable across products. Massive did not participate because its account was not activated in time; this is not a zero score.
+The publisher selects the targets and ranks its own product first. Default plans, server-side upgrades, and rendering behavior may not be fully comparable across products.
 
 Public code, targets, and per-attempt results make the statistics auditable. The publisher still has a direct commercial interest, and the success criterion does not measure main-content quality. This source is retained only as a **fetch-success ranking**, not an independent authoritative overall ranking or a recommendation order for all WebFetch products.
