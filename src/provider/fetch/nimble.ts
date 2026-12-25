@@ -7,7 +7,7 @@ import { fetchOne, providerResult } from "./utils"
 
 export const nimble = {
   id: "nimble" as const,
-  weight: 68,
+  weight: 55.6,
   formats: ["html", "markdown"],
   run: fetchOne(async ({ settings, key, url, signal, format }) => {
     const payload = await apiJSON("https://sdk.nimbleway.com/v2/extract", signal, {

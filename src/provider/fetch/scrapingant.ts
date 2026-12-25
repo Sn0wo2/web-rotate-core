@@ -7,7 +7,7 @@ import { fetchOne, providerResult } from "./utils"
 
 export const scrapingant = {
   id: "scrapingant" as const,
-  weight: 40,
+  weight: 32.8,
   formats: ["html", "markdown", "text"],
   run: fetchOne(async ({ settings, key, url, signal, format }) => {
     const endpoint = urlParams(

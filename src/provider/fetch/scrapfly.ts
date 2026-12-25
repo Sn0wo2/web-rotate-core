@@ -17,7 +17,7 @@ const settingsSchema = z.looseObject({
 
 export const scrapfly = {
   id: "scrapfly" as const,
-  weight: 86.8,
+  weight: 89.2,
   formats: ["html", "markdown", "text"],
   options: settingsSchema,
   run: fetchOne(async ({ settings, key, url, signal, format, globals }) => {

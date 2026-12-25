@@ -4,7 +4,7 @@ import { fetchOne, providerResult } from "./utils"
 
 export const scrapingbee = {
   id: "scrapingbee" as const,
-  weight: 85.2,
+  weight: 76.8,
   formats: ["html", "markdown", "text"],
   run: fetchOne(async ({ settings, key, url, signal, format }) => {
     const { body, metadata } = await scrapingbeeRequest(

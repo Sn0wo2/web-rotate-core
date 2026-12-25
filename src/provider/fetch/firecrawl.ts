@@ -8,7 +8,7 @@ import { fetchOne, providerResult } from "./utils"
 
 export const firecrawl = {
   id: "firecrawl" as const,
-  weight: 81.2,
+  weight: 83,
   keyless: true,
   formats: ["html", "markdown"],
   run: fetchOne(async ({ settings, key, url, signal, format, globals }) => {

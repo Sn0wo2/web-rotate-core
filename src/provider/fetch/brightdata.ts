@@ -9,7 +9,7 @@ const settingsSchema = z.looseObject({ zone: z.string().optional() })
 
 export const brightdata = {
   id: "brightdata" as const,
-  weight: 75.4,
+  weight: 66.2,
   formats: ["html", "markdown"],
   options: settingsSchema,
   run: fetchOne(async ({ settings, key, url, signal, format }) => {

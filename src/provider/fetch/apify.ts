@@ -9,7 +9,7 @@ const TRAILING_SLASHES = /\/+$/
 
 export const apify = {
   id: "apify" as const,
-  weight: 79.4,
+  weight: 85.4,
   formats: ["html", "markdown", "text"],
   options: settingsSchema,
   run: async ({ settings, key, urls, signal, format }) => {
