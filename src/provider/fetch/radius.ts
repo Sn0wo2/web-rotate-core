@@ -9,10 +9,10 @@ export const radius = {
   formats: ["markdown"],
   run: async ({ settings, key, urls, signal, format, globals }) => {
     const apiKey = requireKey("radius", key)
-    return await fetchBatches(urls, 20, globals, signal, async (batch) =>
+    return await fetchBatches(urls, 10, globals, signal, async (batch) =>
       fetchPages(
         batch,
-        await apiJSON("https://radius.pi.dev/v1/fetch", signal, {
+        await apiJSON("https://radius.pi.dev/v1/web_fetch", signal, {
           key: apiKey,
           body: { output: "full", ...settings, urls: batch },
         }),

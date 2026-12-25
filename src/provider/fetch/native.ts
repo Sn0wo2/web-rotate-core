@@ -85,8 +85,8 @@ export const native = {
   id: "native" as const,
   weight: 0,
   keyless: true,
-  formats: ["text", "html"],
-  run: async ({ urls, signal, globals }) =>
+  formats: ["text", "html", "markdown"],
+  run: async ({ urls, signal, globals, format }) =>
     pMap(
       urls,
       async (url): Promise<FetchPage> => {
@@ -98,7 +98,9 @@ export const native = {
           } = await fetchManualRedirects(
             url,
             signal,
-            "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8",
+            format === "markdown"
+              ? "text/markdown, text/html;q=0.9, application/xhtml+xml;q=0.9, text/plain;q=0.8, */*;q=0.1"
+              : "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8",
             "local webfetch",
             "webfetch-rotate",
             10,
@@ -129,7 +131,12 @@ export const native = {
             provider: "native",
             metadata: { contentType, status: response.status },
             content: body,
-            format: contentType.includes("html") || (!contentType && HTML_TAG_PATTERN.test(body)) ? "html" : "text",
+            format:
+              contentType === "text/markdown"
+                ? "markdown"
+                : contentType.includes("html") || (!contentType && HTML_TAG_PATTERN.test(body))
+                  ? "html"
+                  : "text",
           }
         } catch (error) {
           if (signal.aborted) throw error

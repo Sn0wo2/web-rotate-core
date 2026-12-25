@@ -17,7 +17,7 @@ export const gemini = {
     const { createGoogleGenerativeAI } = await import("@ai-sdk/google")
     const google = createGoogleGenerativeAI(modelClient("gemini", key, settings))
     const result = await modelGenerate({ ...settings, max_output_tokens: settings.max_output_tokens ?? 8192 }, signal, {
-      model: google(settings.model?.trim() || "gemini-2.5-flash"),
+      model: google(settings.model?.trim() || "gemini-3.5-flash"),
       system: [
         settings.instructions?.trim(),
         `Retrieve the requested page and reproduce its available content as native ${format} without summarizing, paraphrasing, or adding commentary. Preserve the page's structure and wording as faithfully as possible.`,

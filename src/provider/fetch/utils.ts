@@ -19,6 +19,7 @@ const CONTENT_KEYS = new Set([
   "url",
   "title",
   "final_url",
+  "finalUrl",
   "finalURL",
 ])
 
@@ -51,7 +52,7 @@ export function fetchPages(
   const rows = firstList(payload).filter(isRecord)
   const data = new Map<string, Record<string, unknown>>()
   for (const row of rows)
-    for (const key of [row.url, row.final_url, row.finalURL].map(stringValue))
+    for (const key of [row.url, row.final_url, row.finalURL, row.finalUrl].map(stringValue))
       if (key && !data.has(key)) data.set(key, row)
   const errors = keyBy(
     (isRecord(payload) ? [payload.errors, payload.failed_results] : [])
@@ -70,7 +71,7 @@ export function fetchPages(
     if (!(item && text))
       return { url, error: stringValue(item?.error) ?? stringValue(errors[url]?.error) ?? "empty content", ...extra }
     const title = stringValue(item.title)
-    const finalURL = stringValue(item.final_url) ?? stringValue(item.finalURL)
+    const finalURL = stringValue(item.final_url) ?? stringValue(item.finalURL) ?? stringValue(item.finalUrl)
     return {
       url,
       content: text,
