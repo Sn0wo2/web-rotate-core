@@ -86,7 +86,8 @@ export async function fetchWeb<P extends readonly FetchProvider[] = []>({
   let routeTries = 0
   for (const { provider, key, settings, cleanup, attempt } of routes) {
     if (!pending.length || routeTries >= globals.maxAttempts) break
-    if (format === "html" && !provider.formats.includes("html")) continue
+    const formats = attempt.keyless ? (provider.keylessFormats ?? provider.formats) : provider.formats
+    if (format === "html" && !formats.includes("html")) continue
     if (cache) {
       const cachedURLs: string[] = []
       const remaining: string[] = []
@@ -102,7 +103,7 @@ export async function fetchWeb<P extends readonly FetchProvider[] = []>({
       pending = remaining
       if (!pending.length) break
     }
-    const fallbackFormat = provider.formats[0]
+    const fallbackFormat = formats[0]
     if (blocked.has(provider.id) || fallbackFormat === undefined) {
       attempts.push({
         ...attempt,
@@ -125,13 +126,13 @@ export async function fetchWeb<P extends readonly FetchProvider[] = []>({
         urls: pending as URLList,
         signal,
         format:
-          cleanup !== "none" && provider.formats.includes("html")
+          cleanup !== "none" && formats.includes("html")
             ? "html"
-            : provider.formats.includes(format)
+            : formats.includes(format)
               ? format
-              : format === "markdown" && provider.formats.includes("html")
+              : format === "markdown" && formats.includes("html")
                 ? "html"
-                : provider.formats.includes("markdown")
+                : formats.includes("markdown")
                   ? "markdown"
                   : fallbackFormat,
         globals,

@@ -54,7 +54,9 @@ export function resolveRoutes<P extends Provider<unknown>>(
   const parsed = globalsSchema.parse(config)
   const globals = { ...parsed, concurrency: clamp(parsed.concurrency, 1, 16) }
   const providers = new Map([...builtins, ...(implementations ?? [])].map((provider) => [provider.id, provider]))
-  const slots = config.providers ?? Object.fromEntries([...providers.keys()].map((id) => [id, {}]))
+  const slots =
+    config.providers ??
+    Object.fromEntries([...providers.values()].filter((provider) => !provider.optIn).map(({ id }) => [id, {}]))
   const entries = new Map(
     Object.entries(slots as Record<string, ProviderEntry>).map(([id, entry]) => {
       const provider = providers.get(id)
@@ -75,12 +77,13 @@ export function resolveRoutes<P extends Provider<unknown>>(
         throw new RotateConfigError(
           `${label} provider "${id}" supports no keyless routes; remove the "keyless" key entry`,
         )
+      const resolvedSettings = (parsedSettings ? parsedSettings.data : settings) as Record<string, unknown>
       return [
         id,
         {
           ...parsedKeys,
-          settings: (parsedSettings ? parsedSettings.data : settings) as Record<string, unknown>,
-          weight: weight ?? provider.weight,
+          settings: resolvedSettings,
+          weight: weight ?? provider.weightFor?.(resolvedSettings) ?? provider.weight,
           cleanup: parsedCleanup?.data,
         },
       ] as const

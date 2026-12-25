@@ -20,6 +20,7 @@ export type FetchOutcome =
 
 export type FetchProvider<Settings = Record<string, unknown>> = Provider<Settings> & {
   formats: readonly FetchFormat[]
+  keylessFormats?: readonly FetchFormat[]
   run(input: {
     settings: Settings
     key: string | undefined

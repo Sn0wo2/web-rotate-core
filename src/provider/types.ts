@@ -7,7 +7,9 @@ export type URLList = [string, ...string[]]
 export type Provider<Settings = Record<string, unknown>> = {
   id: string
   weight: number
+  weightFor?(settings: Settings): number | undefined
   keyless?: boolean | undefined
+  optIn?: boolean
   keylessEnabled?(settings: Settings, globals: Globals): boolean | undefined
   options?: z.ZodType<Settings> | undefined
 }
