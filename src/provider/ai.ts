@@ -29,16 +29,13 @@ export function modelClient(provider: string, key: string | undefined, settings:
 }
 
 export function webSearchFetch(error: string, patch: (tool: Record<string, unknown>) => Record<string, unknown>) {
-  return Object.assign(
-    (input: RequestInfo | URL, init?: RequestInit) => {
-      if (typeof init?.body !== "string") throw new Error(error)
-      const body: unknown = JSON.parse(init.body)
-      if (!(isRecord(body) && Array.isArray(body.tools))) throw new Error(error)
-      body.tools = body.tools.map((tool) => (isRecord(tool) && tool.type === "web_search" ? patch(tool) : tool))
-      return fetch(input, { ...init, body: JSON.stringify(body) })
-    },
-    { preconnect: fetch.preconnect },
-  )
+  return (input: RequestInfo | URL, init?: RequestInit) => {
+    if (typeof init?.body !== "string") throw new Error(error)
+    const body: unknown = JSON.parse(init.body)
+    if (!(isRecord(body) && Array.isArray(body.tools))) throw new Error(error)
+    body.tools = body.tools.map((tool) => (isRecord(tool) && tool.type === "web_search" ? patch(tool) : tool))
+    return fetch(input, { ...init, body: JSON.stringify(body) })
+  }
 }
 
 export async function modelGenerate<TOOLS extends ToolSet>(

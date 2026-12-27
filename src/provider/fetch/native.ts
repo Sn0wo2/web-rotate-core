@@ -1,3 +1,5 @@
+import { Buffer } from "node:buffer"
+
 import { fileTypeFromBuffer } from "file-type"
 import pMap from "p-map"
 
@@ -76,7 +78,7 @@ export async function fetchImage(url: string, signal: AbortSignal) {
   const body = await readBodyLimited(response, Math.floor((MAX_IMAGE_BASE64_LENGTH * 3) / 4), "native image")
   const mime = (await fileTypeFromBuffer(body))?.mime
   if (!(mime && IMAGE_MIME_TYPES.has(mime))) throw new Error("downloaded content is not a supported image")
-  const base64 = body.toBase64()
+  const base64 = Buffer.from(body).toString("base64")
   if (base64.length > MAX_IMAGE_BASE64_LENGTH) throw new Error("image exceeds the 5 MB size limit")
   return { url: finalURL, mime, base64 }
 }

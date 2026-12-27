@@ -164,7 +164,6 @@ vite.config.ts.timestamp-*
 .nx/workspace-data
 .nx/migrate-runs
 
-node_modules.bun
 benchmark/out/
 .codegraph/
 nul

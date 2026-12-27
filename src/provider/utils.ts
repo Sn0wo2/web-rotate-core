@@ -1,3 +1,5 @@
+import { Buffer } from "node:buffer"
+
 import { isPlainObject as isRecord } from "es-toolkit/predicate"
 
 import { checkedResponseText, timedSignal } from "../shared/http"
@@ -84,7 +86,7 @@ export async function scrapingbeeRequest(
     } else if (Array.isArray(value)) {
       for (const item of value) if (item != null) endpoint.searchParams.append(`${name}[]`, String(item))
     } else if (name === "js_snippet" && typeof value === "string") {
-      endpoint.searchParams.set(name, new TextEncoder().encode(value).toBase64())
+      endpoint.searchParams.set(name, Buffer.from(value).toString("base64"))
     } else {
       const text =
         typeof value === "string"

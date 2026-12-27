@@ -25,30 +25,30 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: pnpm/action-setup@v4
+
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
 
-      - uses: oven-sh/setup-bun@v2
-
-      - run: bun install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
 
       - name: Apply lint fixes
         id: lint
         continue-on-error: true
-        run: bun run lint:fix
+        run: pnpm run lint:fix
 
       - name: Save lint fixes
         uses: Sn0wo2/actions/lint-fixes@v1
         id: patch
         if: ${{ !cancelled() }}
         with:
-          name: &tool bun
+          name: &tool pnpm
           outcome: ${{ steps.lint.outcome }}
 
-      - run: bun run check
+      - run: pnpm run check
 
-      - run: bun run security
+      - run: pnpm run security
 
       - uses: Sn0wo2/actions/build-artifact@v1
         with:

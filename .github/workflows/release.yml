@@ -37,12 +37,12 @@ jobs:
           snapshot: ${{ inputs.snapshot }}
 
       - if: steps.release.outputs.skip != 'true'
+        uses: pnpm/action-setup@v4
+
+      - if: steps.release.outputs.skip != 'true'
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-
-      - if: steps.release.outputs.skip != 'true'
-        uses: oven-sh/setup-bun@v2
 
       - name: Sync package version
         if: &bump ${{ !inputs.snapshot && steps.release.outputs.skip != 'true' }}
@@ -59,8 +59,8 @@ jobs:
       - name: Check the release candidate
         if: steps.release.outputs.skip != 'true' && steps.ci.outputs.reused != 'true'
         run: |
-          bun install --frozen-lockfile
-          bun run ci
+          pnpm install --frozen-lockfile
+          pnpm run ci
 
       - uses: Sn0wo2/actions/release-tag@v1
         id: tag
