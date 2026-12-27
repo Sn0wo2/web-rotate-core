@@ -4,7 +4,15 @@ import { omit } from "es-toolkit/object"
 import { z } from "zod"
 
 import { cleanupEngineSchema, globalsSchema, RotateConfigError } from "../shared/config"
-import type { AttemptDiagnostics, Provider, ProviderEntry, ProviderKey, ProviderUsage } from "./types"
+import type { OAuthConfig } from "./oauth"
+import type {
+  AttemptDiagnostics,
+  Provider,
+  ProviderEntry,
+  ProviderKey,
+  ProviderShorthand,
+  ProviderUsage,
+} from "./types"
 import { stringValue } from "./utils"
 
 const STRING_LIST_SEPARATOR = /[\s,;]+/
@@ -48,7 +56,7 @@ function parseProviderKeys(value: unknown, label: string) {
 export function resolveRoutes<P extends Provider<unknown>>(
   builtins: readonly P[],
   implementations: readonly P[] | undefined,
-  config: { providers?: object | undefined },
+  config: { providers?: object | undefined; mix?: boolean | undefined },
   label: string,
 ) {
   const parsed = globalsSchema.parse(config)
@@ -58,10 +66,18 @@ export function resolveRoutes<P extends Provider<unknown>>(
     config.providers ??
     Object.fromEntries([...providers.values()].filter((provider) => !provider.optIn).map(({ id }) => [id, {}]))
   const entries = new Map(
-    Object.entries(slots as Record<string, ProviderEntry>).map(([id, entry]) => {
+    Object.entries(slots as Record<string, ProviderEntry | ProviderShorthand<unknown>>).map(([id, slot]) => {
+      if (!providers.has(id) && /^mcp:.+/.test(id)) {
+        const mcp = providers.get("mcp")
+        if (mcp) providers.set(id, { ...mcp, id })
+      }
       const provider = providers.get(id)
       if (!provider) throw new RotateConfigError(`${label} provider "${id}" is not registered`, "unsupported-provider")
-      const { keys, weight, cleanup, ...settings } = entry
+      const entry: ProviderEntry =
+        typeof slot === "string" ? { keys: slot } : typeof slot === "function" ? { oauth: slot } : slot
+      const { keys, oauth, weight, cleanup, ...settings } = entry
+      const mix = label === "websearch" && (settings.mix ?? config.mix) === true
+      if (label === "websearch") delete settings.mix
       const parsedCleanup = cleanup === undefined ? undefined : cleanupEngineSchema.safeParse(cleanup)
       if (parsedCleanup?.success === false)
         throw new RotateConfigError(
@@ -73,6 +89,13 @@ export function resolveRoutes<P extends Provider<unknown>>(
           `invalid settings for ${label} provider "${id}": ${z.prettifyError(parsedSettings.error)}`,
         )
       const parsedKeys = parseProviderKeys(keys, label)
+      const credentials: readonly OAuthConfig[] = oauth === undefined ? [] : Array.isArray(oauth) ? oauth : [oauth]
+      if (
+        oauth !== undefined &&
+        (!credentials.length ||
+          credentials.some((item) => !item || (typeof item !== "object" && typeof item !== "function")))
+      )
+        throw new RotateConfigError(`Invalid OAuth credentials for "${id}"`)
       if (parsedKeys.keyless && !provider.keyless)
         throw new RotateConfigError(
           `${label} provider "${id}" supports no keyless routes; remove the "keyless" key entry`,
@@ -82,6 +105,8 @@ export function resolveRoutes<P extends Provider<unknown>>(
         id,
         {
           ...parsedKeys,
+          credentials,
+          mix,
           settings: resolvedSettings,
           weight: weight ?? provider.weightFor?.(resolvedSettings) ?? provider.weight,
           cleanup: parsedCleanup?.data,
@@ -93,12 +118,18 @@ export function resolveRoutes<P extends Provider<unknown>>(
     const entry = entries.get(provider.id)
     if (!entry) return []
     const keyless =
-      provider.keyless && (provider.keylessEnabled?.(entry.settings, globals) ?? true)
+      provider.keyless &&
+      (entry.keyless ||
+        (!entry.credentials.length &&
+          !(entry.keys.length && (provider.id === "mcp" || provider.id.startsWith("mcp:"))))) &&
+      (provider.keylessEnabled?.(entry.settings, globals) ?? true)
         ? [{ key: undefined, keyIndex: undefined, ...entry.keyless }]
         : []
-    const keyed = entry.keys.map((key, keyIndex) => {
-      return { ...key, keyIndex }
-    })
+    const keyed = [...entry.keys, ...entry.credentials.map((key) => ({ key, tier: "oauth", weight: undefined }))].map(
+      (key, keyIndex) => {
+        return { ...key, keyIndex }
+      },
+    )
     return [
       (globals.prefer === "keyless" ? [...keyless, ...keyed] : [...keyed, ...keyless]).map(
         ({ key, tier, weight, keyIndex }) => {
@@ -106,6 +137,7 @@ export function resolveRoutes<P extends Provider<unknown>>(
             provider,
             key,
             settings: entry.settings,
+            mix: entry.mix,
             weight: weight ?? entry.weight,
             cleanup: entry.cleanup ?? globals.cleanup,
             attempt: {

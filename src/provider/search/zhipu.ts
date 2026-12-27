@@ -5,12 +5,13 @@ import { isPlainObject as isRecord } from "es-toolkit/predicate"
 import { z } from "zod"
 
 import { apiBase, apiJSON } from "../../shared/http"
+import { mcpJSON } from "../mcp"
 import { requireKey, stringValue } from "../utils"
 import type { SearchProvider } from "./types"
 import { answerResponse, searchResponse } from "./utils"
 
 const settingsSchema = z.looseObject({
-  api: z.enum(["search", "answer"]).optional(),
+  api: z.enum(["search", "answer", "mcp"]).optional(),
   baseUrl: z.string().optional(),
   model: z.string().optional(),
   web_search: z.record(z.string(), z.unknown()).optional(),
@@ -23,6 +24,19 @@ export const zhipu = {
   run: async ({ settings, key, queries, signal, globals }) => {
     const { api, baseUrl: configuredBaseUrl, model, web_search, ...options } = settings
     const baseUrl = stringValue(configuredBaseUrl) ?? "https://open.bigmodel.cn/api/paas/v4"
+    if (api === "mcp") {
+      const result: unknown = await mcpJSON(
+        new URL("/api/mcp/web_search_prime/mcp", baseUrl).href,
+        { Authorization: `Bearer ${requireKey("zhipu", key)}` },
+        "web_search_prime",
+        { ...options, search_query: queries[0] },
+        signal,
+      )
+      const payload: unknown = typeof result === "string" ? JSON.parse(result) : result
+      const response = searchResponse(payload, isRecord(payload) ? payload.search_result : undefined)
+      response.results = response.results.slice(0, globals.searchResults)
+      return response
+    }
     if (api === "answer") {
       const answerModel = model?.trim()
       if (!answerModel) throw new Error("zhipu answer API requires a non-empty model setting")

@@ -1,11 +1,21 @@
 import type { Globals } from "../../shared/config"
-import type { AttemptDiagnostics, Provider, ProviderEntry, ProviderUsage, SettingsOf, URLList } from "../types"
+import type {
+  AttemptDiagnostics,
+  Provider,
+  ProviderEntry,
+  ProviderShorthand,
+  ProviderUsage,
+  SettingsOf,
+  URLList,
+} from "../types"
 
 export type FetchFormat = "text" | "markdown" | "html"
 
 export type FetchPage = {
   url: string
   content?: string
+  nextOffset?: number
+  totalChars?: number
   error?: string
   format?: FetchFormat
   title?: string
@@ -32,5 +42,7 @@ export type FetchProvider<Settings = Record<string, unknown>> = Provider<Setting
 }
 
 export type FetchProviderConfigBase<P extends readonly FetchProvider[]> = {
-  [K in P[number]["id"]]+?: ProviderEntry<SettingsOf<Extract<P[number], { id: K }>>>
+  [K in P[number]["id"] as K extends "mcp" ? K | `mcp:${string}` : K]?:
+    | ProviderEntry<SettingsOf<Extract<P[number], { id: K }>>>
+    | ProviderShorthand<SettingsOf<Extract<P[number], { id: K }>>>
 }

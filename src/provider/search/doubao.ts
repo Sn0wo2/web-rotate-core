@@ -38,22 +38,29 @@ export const doubao = {
       const answer = answers.join("\n\n")
       return answerResponse({ answer, response: payload }, sources, answer)
     }
+    const [query] = queries
     const payload = await apiJSON("https://open.feedcoopapi.com/search_api/web_search", signal, {
-      key,
+      key: requireKey("doubao", key),
       body: {
         SearchType: "web",
         NeedSummary: true,
         ...options,
-        Query: queries[0],
+        Filter: { NeedUrl: true, ...(isRecord(options.Filter) ? options.Filter : {}) },
+        Query: query.length > 100 ? Array.from(query).slice(0, 100).join("") : query,
         Count: clamp(globals.searchResults, 1, 100),
       },
     })
+    const error: unknown = get(payload, "ResponseMetadata.Error")
+    if (isRecord(error))
+      throw new Error(stringValue(error.Message) ?? stringValue(error.Code) ?? "Doubao search failed")
     const rows: unknown = get(payload, "Result.WebResults")
     const results = (Array.isArray(rows) ? rows : []).filter(isRecord).map((item) => {
       return {
         url: stringValue(item.Url),
         title: stringValue(item.Title),
-        snippet: stringValue(item.Snippet) ?? stringValue(item.Summary),
+        summary: item.Summary,
+        snippet: item.Snippet,
+        published: item.PublishTime,
       }
     })
     return searchResponse(payload, results)

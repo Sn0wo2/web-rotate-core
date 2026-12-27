@@ -22,10 +22,12 @@ import { jina } from "./jina"
 import { keenable } from "./keenable"
 import { linkup } from "./linkup"
 import { markdownnew } from "./markdownnew"
+import { mcp } from "./mcp"
 import { native } from "./native"
 import { nimble } from "./nimble"
 import { nous } from "./nous"
 import { octen } from "./octen"
+import { ollama } from "./ollama"
 import { oxylabs } from "./oxylabs"
 import { parallel } from "./parallel"
 import { radius } from "./radius"
@@ -104,4 +106,6 @@ export const FETCH_PROVIDERS = [
   scrapeit,
   scrapestack,
   screenshotone,
+  ollama,
+  mcp,
 ] as const

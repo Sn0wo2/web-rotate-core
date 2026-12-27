@@ -1,4 +1,4 @@
-import { chunk, uniq } from "es-toolkit/array"
+import { chunk, uniq, uniqBy } from "es-toolkit/array"
 import { clamp } from "es-toolkit/math"
 import { pick } from "es-toolkit/object"
 import type { LRUCache } from "lru-cache"
@@ -6,6 +6,7 @@ import pMap from "p-map"
 
 import { RotateConfigError } from "../../shared/config"
 import { HTTPError, timedSignal } from "../../shared/http"
+import { accessToken } from "../oauth"
 import { BLOCKED_ROUTE_ERROR, resolveRoutes, usageEntry } from "../rotation"
 import type { AttemptDiagnostics, ProviderUsage, URLList } from "../types"
 import { SEARCH_PROVIDERS } from "./index"
@@ -20,6 +21,7 @@ export type SearchProviderConfig<P extends readonly SearchProvider[] = []> = {
   prefer?: "keyed" | "keyless" | undefined
   concurrency?: number | undefined
   maxAttempts?: number | undefined
+  mix?: boolean | undefined
   searchResults?: number | undefined
 }
 
@@ -77,10 +79,28 @@ export async function searchWeb<P extends readonly SearchProvider[] = []>({
   const responses: SearchOutcome["responses"] = []
   const attempts: AttemptDiagnostics[] = []
   const usage = new Map<string, ProviderUsage>()
-  const absorb = (item: SearchResult) => results.set(item.url, mergeResult(results.get(item.url), item))
+  const mixed = uniqBy(
+    routes.filter((route) => route.mix),
+    (route) => route.provider.id,
+  ).slice(0, globals.maxAttempts)
+  const mixing = mixed.length > 1
+  const prefix = mixing ? `search:mix:${JSON.stringify(mixed.map((route) => route.provider.id))}` : "search:v1"
+  const absorb = (item: SearchResult) => {
+    let key = item.url
+    if (mixing && URL.canParse(key)) {
+      const url = new URL(key)
+      if (url.protocol === "http:" || url.protocol === "https:") {
+        url.protocol = "https:"
+        url.hash = ""
+        url.pathname = url.pathname.replace(/\/$/, "")
+        key = url.href
+      }
+    }
+    results.set(key, mergeResult(results.get(key), item))
+  }
   const cachedQueries: string[] = []
   for (const query of uniqueQueries) {
-    const cached = cache?.get(`search:v1:${maxResults}:${query}`) as SearchResult[] | undefined
+    const cached = cache?.get(`${prefix}:${maxResults}:${query}`) as SearchResult[] | undefined
     if (!cached) continue
     pending.delete(query)
     cachedQueries.push(query)
@@ -89,24 +109,35 @@ export async function searchWeb<P extends readonly SearchProvider[] = []>({
   if (cachedQueries.length)
     attempts.push({ provider: "cache", keyless: true, queries: cachedQueries, durationMs: 0, ok: true, cached: true })
   let routeTries = 0
-  for (const { provider, key, settings, attempt } of routes) {
+  const rounds = mixing
+    ? [mixed, ...routes.filter((route) => !mixed.includes(route)).map((route) => [route])]
+    : routes.map((route) => [route])
+  for (const round of rounds) {
     if (!pending.size || routeTries >= globals.maxAttempts) break
-    if (blocked.has(provider.id)) {
-      attempts.push({ ...attempt, queries: [...pending], durationMs: 0, ok: false, error: BLOCKED_ROUTE_ERROR })
-      continue
-    }
-    routeTries++
+    const jobs = round.flatMap((route) => {
+      if (blocked.has(route.provider.id)) {
+        attempts.push({ ...route.attempt, queries: [...pending], durationMs: 0, ok: false, error: BLOCKED_ROUTE_ERROR })
+        return []
+      }
+      routeTries++
+      return chunk([...pending], Math.min(pending.size, route.provider.batchSize ?? 1)).map((group) => ({
+        route,
+        group,
+      }))
+    })
+    if (!jobs.length) continue
     const outcomes = await pMap(
-      chunk([...pending], Math.min(pending.size, provider.batchSize ?? 1)),
-      async (group) => {
+      jobs,
+      async ({ route, group }) => {
+        const { provider, key, settings } = route
         signal.throwIfAborted()
         const previousError = blocked.get(provider.id)
-        if (previousError) return { group, error: previousError.message, durationMs: 0, skipped: true }
+        if (previousError) return { route, group, error: previousError.message, durationMs: 0, skipped: true }
         const started = performance.now()
         try {
           const response = await provider.run({
             settings,
-            key,
+            key: key === undefined || typeof key === "string" ? key : await accessToken(key, signal),
             queries: group as URLList,
             signal: timedSignal(signal),
             globals: {
@@ -114,11 +145,12 @@ export async function searchWeb<P extends readonly SearchProvider[] = []>({
               searchResults: Math.max(1, Math.ceil(maxResults / uniqueQueries.length)) * group.length,
             },
           })
-          return { group, response, durationMs: Math.round(performance.now() - started) }
+          return { route, group, response, durationMs: Math.round(performance.now() - started) }
         } catch (error) {
           if (signal.aborted || error instanceof RotateConfigError) throw error
           if (error instanceof HTTPError && error.invalidRequest) blocked.set(provider.id, error)
           return {
+            route,
             group,
             error: error instanceof Error ? error.message : String(error),
             durationMs: Math.round(performance.now() - started),
@@ -128,10 +160,22 @@ export async function searchWeb<P extends readonly SearchProvider[] = []>({
       { concurrency: globals.concurrency, signal },
     )
     signal.throwIfAborted()
-    const usageRecord = usageEntry(usage, attempt, { results: 0 })
-    for (const { group, durationMs, response, error = "search provider failed", skipped } of outcomes) {
+    const lists: SearchResult[][] = []
+    const cacheEntries = cache ? new Map<string, SearchResult[]>() : undefined
+    for (const {
+      route: { provider, attempt },
+      group,
+      durationMs,
+      response,
+      error = "search provider failed",
+      skipped,
+    } of outcomes) {
+      const usageRecord = usageEntry(usage, attempt, { results: 0 })
       if (!skipped) usageRecord.requests++
-      if (!response) {
+      if (
+        !response ||
+        (round.length > 1 && !response.results.length && !response.answer && !response.citations?.length)
+      ) {
         if (!skipped) usageRecord.errors++
         attempts.push({
           ...attempt,
@@ -140,7 +184,7 @@ export async function searchWeb<P extends readonly SearchProvider[] = []>({
           ok: false,
           error: skipped ? BLOCKED_ROUTE_ERROR : error,
         })
-        for (const query of group) errors.set(query, { error, provider: provider.id })
+        for (const query of group) if (pending.has(query)) errors.set(query, { error, provider: provider.id })
         continue
       }
       attempts.push({ ...attempt, queries: group, durationMs, ok: true })
@@ -148,20 +192,42 @@ export async function searchWeb<P extends readonly SearchProvider[] = []>({
       usageRecord.results = (usageRecord.results ?? 0) + items.length
       responses.push({ ...rest, provider: provider.id, queries: group })
       for (const query of group) {
+        if (cacheEntries && !(rest.answer || rest.citations?.length) && !cacheEntries.has(query))
+          cacheEntries.set(query, [])
         pending.delete(query)
         errors.delete(query)
       }
       const attributed = items.map((item) => {
         return { ...item, provider: item.provider ?? provider.id, queries: item.queries ?? group }
       })
-      for (const item of attributed) absorb(item)
-      if (cache)
-        for (const query of group) {
-          const cached = attributed.filter((item) => item.queries.includes(query))
-          if (cached.length || !(rest.answer || rest.citations?.length))
-            cache.set(`search:v1:${maxResults}:${query}`, cached, { ttl: globals.cacheWindowSeconds * 1000 })
-        }
+      lists.push(attributed)
     }
+    const collect = (item: SearchResult) => {
+      absorb(item)
+      if (!cacheEntries || !item.queries) return
+      for (const query of item.queries) {
+        const items = cacheEntries.get(query)
+        if (items) items.push(item)
+        else cacheEntries.set(query, [item])
+      }
+    }
+    if (round.length === 1) {
+      for (const list of lists) for (const item of list) collect(item)
+    } else {
+      for (let rank = 0; ; rank++) {
+        let more = false
+        for (const list of lists) {
+          const item = list[rank]
+          if (!item) continue
+          more = true
+          collect(item)
+        }
+        if (!more) break
+      }
+    }
+    if (cacheEntries)
+      for (const [query, items] of cacheEntries)
+        cache?.set(`${prefix}:${maxResults}:${query}`, items, { ttl: globals.cacheWindowSeconds * 1000 })
   }
   if (pending.size === uniqueQueries.length)
     throw Object.assign(

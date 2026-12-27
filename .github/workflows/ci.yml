@@ -49,6 +49,10 @@ jobs:
 
       - run: bun run security
 
+      - uses: Sn0wo2/actions/build-artifact@v1
+        with:
+          files: src package.json
+
   autofix:
     name: Autofix
     needs: check

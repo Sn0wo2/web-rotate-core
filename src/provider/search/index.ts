@@ -4,8 +4,10 @@ import { baidu } from "./baidu"
 import { bocha } from "./bocha"
 import { brave } from "./brave"
 import { brightdata } from "./brightdata"
+import { chatgpt } from "./chatgpt"
 import { claude } from "./claude"
 import { commons } from "./commons"
+import { contextdev } from "./contextdev"
 import { crossref } from "./crossref"
 import { dataforseo } from "./dataforseo"
 import { decodo } from "./decodo"
@@ -25,14 +27,17 @@ import { iqs } from "./iqs"
 import { jina } from "./jina"
 import { kagi } from "./kagi"
 import { keenable } from "./keenable"
+import { kimicode } from "./kimicode"
 import { linkup } from "./linkup"
 import { maven } from "./maven"
+import { mcp } from "./mcp"
 import { mojeek } from "./mojeek"
 import { native } from "./native"
 import { nimble } from "./nimble"
 import { nous } from "./nous"
 import { npm } from "./npm"
 import { octen } from "./octen"
+import { ollama } from "./ollama"
 import { openai } from "./openai"
 import { openalex } from "./openalex"
 import { openlibrary } from "./openlibrary"
@@ -62,8 +67,9 @@ import { wikipedia } from "./wikipedia"
 import { you } from "./you"
 import { yuanbao } from "./yuanbao"
 import { zhipu } from "./zhipu"
-
 export const SEARCH_PROVIDERS = [
+  chatgpt,
+  kimicode,
   perplexity,
   octen,
   tavily,
@@ -99,6 +105,8 @@ export const SEARCH_PROVIDERS = [
   hackernews,
   kagi,
   mojeek,
+  contextdev,
+  ollama,
   searchapi,
   serpapi,
   wikipedia,
@@ -128,4 +136,5 @@ export const SEARCH_PROVIDERS = [
   scrapeit,
   serply,
   serpwow,
+  mcp,
 ] as const

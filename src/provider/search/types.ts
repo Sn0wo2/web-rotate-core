@@ -1,5 +1,13 @@
 import type { Globals } from "../../shared/config"
-import type { AttemptDiagnostics, Provider, ProviderEntry, ProviderUsage, SettingsOf, URLList } from "../types"
+import type {
+  AttemptDiagnostics,
+  Provider,
+  ProviderEntry,
+  ProviderShorthand,
+  ProviderUsage,
+  SettingsOf,
+  URLList,
+} from "../types"
 
 export type SearchResult = {
   url: string
@@ -43,5 +51,7 @@ export type SearchProvider<Settings = Record<string, unknown>> = Provider<Settin
 }
 
 export type SearchProviderConfigBase<P extends readonly SearchProvider[]> = {
-  [K in P[number]["id"]]+?: ProviderEntry<SettingsOf<Extract<P[number], { id: K }>>>
+  [K in P[number]["id"] as K extends "mcp" ? K | `mcp:${string}` : K]?:
+    | (ProviderEntry<SettingsOf<Extract<P[number], { id: K }>>> & { mix?: boolean | undefined })
+    | ProviderShorthand<SettingsOf<Extract<P[number], { id: K }>>>
 }

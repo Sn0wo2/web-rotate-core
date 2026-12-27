@@ -5,6 +5,7 @@ import pMap from "p-map"
 import type { CleanupEngine } from "../../shared/config"
 import { RotateConfigError } from "../../shared/config"
 import { HTTPError, INVALID_REQUEST_STATUSES } from "../../shared/http"
+import { accessToken } from "../oauth"
 import { BLOCKED_ROUTE_ERROR, resolveRoutes, usageEntry } from "../rotation"
 import type { AttemptDiagnostics, ProviderUsage, URLList } from "../types"
 import { convertContent } from "./cleanup"
@@ -31,12 +32,16 @@ export const DEFAULT_FETCH_PROVIDER_CONFIG: DefaultFetchProviderConfig = {}
 export async function fetchWeb<P extends readonly FetchProvider[] = []>({
   urls,
   format,
+  offset,
+  maxChars,
   signal,
   config = {},
   implementations,
 }: {
   urls: URLList
   format: FetchFormat
+  offset?: number | undefined
+  maxChars?: number | undefined
   signal: AbortSignal
   config?: FetchProviderConfig<P> | undefined
   implementations?: P | undefined
@@ -49,6 +54,10 @@ export async function fetchWeb<P extends readonly FetchProvider[] = []>({
   )
   signal.throwIfAborted()
   if (!urls.length) throw new RotateConfigError("fetch URLs must not be empty")
+  if (offset !== undefined && (!Number.isSafeInteger(offset) || offset < 0))
+    throw new RotateConfigError("fetch offset must be a non-negative safe integer")
+  if (maxChars !== undefined && (!Number.isSafeInteger(maxChars) || maxChars < 1))
+    throw new RotateConfigError("fetch maxChars must be a positive safe integer")
   const attempts: AttemptDiagnostics[] = []
   if (
     configured.includes("native") &&
@@ -122,7 +131,7 @@ export async function fetchWeb<P extends readonly FetchProvider[] = []>({
     try {
       const routePages = await provider.run({
         settings,
-        key,
+        key: key === undefined || typeof key === "string" ? key : await accessToken(key, signal),
         urls: pending as URLList,
         signal,
         format:
@@ -193,6 +202,27 @@ export async function fetchWeb<P extends readonly FetchProvider[] = []>({
       })
       if (error instanceof HTTPError && error.invalidRequest) blocked.add(provider.id)
       for (const url of pending) errorsByURL.set(url, message)
+    }
+  }
+  if (offset !== undefined || maxChars !== undefined) {
+    const start = offset ?? 0
+    const end = start + (maxChars ?? Infinity)
+    for (const [url, page] of pagesByURL) {
+      if (!page.content) continue
+      let totalChars = 0
+      let from = 0
+      let to = 0
+      for (const char of page.content) {
+        if (totalChars < start) from += char.length
+        if (totalChars < end) to += char.length
+        totalChars++
+      }
+      pagesByURL.set(url, {
+        ...page,
+        content: page.content.slice(from, to),
+        totalChars,
+        ...(end < totalChars ? { nextOffset: end } : {}),
+      })
     }
   }
   const pages = urls.map((url) => {

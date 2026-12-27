@@ -1,6 +1,7 @@
 import type { z } from "zod"
 
 import type { CleanupEngine, Globals } from "../shared/config"
+import type { OAuthConfig } from "./oauth"
 
 export type URLList = [string, ...string[]]
 
@@ -27,10 +28,16 @@ export type ProviderKey = {
 }
 
 export type ProviderEntry<Settings = Record<string, unknown>> = {
+  oauth?: OAuthConfig | readonly OAuthConfig[] | undefined
   keys?: string | readonly (string | ProviderKey)[] | undefined
   weight?: number | undefined
   cleanup?: CleanupEngine | undefined
 } & Settings
+
+export type ProviderShorthand<Settings> =
+  Record<never, never> extends Settings
+    ? string | Extract<OAuthConfig, (signal: AbortSignal) => Promise<string>>
+    : never
 
 export type AttemptDiagnostics = {
   provider: string

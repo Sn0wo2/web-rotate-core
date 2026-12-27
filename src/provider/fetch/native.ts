@@ -108,6 +108,7 @@ export const native = {
           if (
             contentType &&
             !contentType.startsWith("text/") &&
+            contentType !== "application/javascript" &&
             !contentType.includes("html") &&
             !contentType.includes("xml") &&
             !contentType.includes("json")
