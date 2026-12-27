@@ -1,6 +1,6 @@
 {
   "name": "web-rotate-core",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "packageManager": "pnpm@12.31.0",
   "description": "One Gateway for All WebSearch/WebFetch Providers!",
   "type": "module",
