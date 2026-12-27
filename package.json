@@ -8,6 +8,9 @@
     "type": "git",
     "url": "git+https://github.com/Sn0wo2/web-rotate-core.git"
   },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  },
   "files": [
     "src",
     "LICENSE"
@@ -37,6 +40,7 @@
     "@hyperbrowser/sdk": "^1.4.1",
     "@jocmp/mercury-parser": "^3.1.2",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@napi-rs/keyring": "^2.1.3",
     "@mozilla/readability": "^0.6.0",
     "@truto/turndown-plugin-gfm": "^1.0.7",
     "ai": "^7.0.163",
@@ -80,6 +84,9 @@
       "optional": true
     },
     "@modelcontextprotocol/sdk": {
+      "optional": true
+    },
+    "@napi-rs/keyring": {
       "optional": true
     },
     "@mozilla/readability": {
@@ -141,6 +148,7 @@
     "@hyperbrowser/sdk": "^1.6.4",
     "@jocmp/mercury-parser": "^3.1.2",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@napi-rs/keyring": "^2.1.3",
     "@mozilla/readability": "^0.6.0",
     "@truto/turndown-plugin-gfm": "^1.0.7",
     "@types/bun": "^1.5.0",

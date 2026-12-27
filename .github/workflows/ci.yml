@@ -19,7 +19,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      autofix: ${{ steps.patch.outputs.changed }}
+      autofix: ${{ steps.patch.outputs.autofix }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,7 +31,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
 
-      - run: bun install
+      - run: bun install --frozen-lockfile
 
       - name: Apply lint fixes
         id: lint
@@ -43,6 +43,7 @@ jobs:
         id: patch
         if: ${{ !cancelled() }}
         with:
+          name: &tool bun
           outcome: ${{ steps.lint.outcome }}
 
       - run: bun run check
@@ -67,7 +68,7 @@ jobs:
       - name: Update autofix pull request
         uses: Sn0wo2/actions/autofix@v1
         with:
-          name: bun
+          name: *tool
           body: Automated Oxlint and Oxfmt fixes from CI
           changed: ${{ needs.check.outputs.autofix }}
           token: ${{ secrets.AUTOFIX_TOKEN || github.token }}

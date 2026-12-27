@@ -9,19 +9,22 @@ on:
         description: Version to release (e.g. 0.4.1)
         required: true
         type: string
+      snapshot:
+        description: Build a snapshot without bumping, tagging, or publishing
+        type: boolean
 
 permissions: {}
 
 concurrency:
-  group: release
-  cancel-in-progress: false
+  group: release-${{ inputs.snapshot && format('snapshot-{0}', github.ref) || 'publish' }}
+  cancel-in-progress: ${{ inputs.snapshot == true }}
 
 jobs:
   prepare:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      checks: read
+      actions: read
     outputs:
       skip: ${{ steps.release.outputs.skip }}
       version: ${{ steps.release.outputs.version }}
@@ -31,31 +34,27 @@ jobs:
         id: release
         with:
           version: ${{ inputs.version || github.ref_name }}
+          snapshot: ${{ inputs.snapshot }}
 
-      - uses: actions/setup-node@v7
+      - if: steps.release.outputs.skip != 'true'
+        uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
 
-      - uses: oven-sh/setup-bun@v2
+      - if: steps.release.outputs.skip != 'true'
+        uses: oven-sh/setup-bun@v2
 
       - name: Sync package version
-        id: sync
-        if: steps.release.outputs.skip != 'true'
+        if: &bump ${{ !inputs.snapshot && steps.release.outputs.skip != 'true' }}
         env:
           VERSION: ${{ steps.release.outputs.version }}
-        run: |
-          npm pkg set "version=$VERSION"
-          bun install
-          if ! git diff --quiet -- package.json bun.lock; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+        run: npm pkg set "version=$VERSION"
 
       - uses: Sn0wo2/actions/reuse-ci@v1
         id: ci
-        if: >-
-          github.event_name == 'push' && steps.release.outputs.skip != 'true' &&
-          steps.sync.outputs.changed != 'true'
-        timeout-minutes: 15
+        if: steps.release.outputs.skip != 'true'
+        with:
+          workflow: ci.yml
 
       - name: Check the release candidate
         if: steps.release.outputs.skip != 'true' && steps.ci.outputs.reused != 'true'
@@ -65,46 +64,53 @@ jobs:
 
       - uses: Sn0wo2/actions/release-tag@v1
         id: tag
-        if: steps.release.outputs.skip != 'true'
+        if: *bump
         with:
           version: ${{ steps.release.outputs.version }}
-          paths: package.json bun.lock
+          paths: package.json
 
-  release:
+  snapshot:
     needs: prepare
-    if: ${{ needs.prepare.outputs.skip != 'true' }}
+    if: inputs.snapshot
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      packages: write
-      id-token: write
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - &checkout
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
 
+      - uses: Sn0wo2/actions/release@v1
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+          binaries: false
+          extra-files: |
+            package.json
+            LICENSE
+            src
+
+  release:
+    needs: prepare
+    if: ${{ !inputs.snapshot && needs.prepare.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - *checkout
+
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
 
-      - uses: oven-sh/setup-bun@v2
+      - run: npm publish --access public --tag ${{ contains(needs.prepare.outputs.version, '-') && 'next' || 'latest' }}
 
-      - run: bun install --frozen-lockfile
-
-      - uses: JS-DevTools/npm-publish@v4
+      - uses: Sn0wo2/actions/release@v1
         with:
-          access: public
-          tag: ${{ contains(needs.prepare.outputs.version, '-') && 'next' || 'latest' }}
-
-      - uses: Sn0wo2/actions/goreleaser-setup@v1
-        with:
-          login: true
-
-      - uses: goreleaser/goreleaser-action@v7
-        with:
-          args: release --clean --skip=validate
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GORELEASER_CURRENT_TAG: v${{ needs.prepare.outputs.version }}
+          version: ${{ needs.prepare.outputs.version }}
+          publish: true
+          binaries: false
+          skip: validate

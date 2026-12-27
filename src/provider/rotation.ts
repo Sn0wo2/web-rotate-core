@@ -15,25 +15,26 @@ import type {
 } from "./types"
 import { stringValue } from "./utils"
 
-const STRING_LIST_SEPARATOR = /[\s,;]+/
+const KEY_TOKEN = /(?:[^\s,;{}]+::)?\{keyring:[^{}]*\}(?=$|[\s,;])|[^\s,;]+/g
+const KEYRING_REFERENCE = /^\{keyring:([^:{}]+)(?::([^{}]+))?\}$/
 
 export const BLOCKED_ROUTE_ERROR = "skipped: provider blocked after an invalid-request error"
 
 type RouteAttempt = Pick<AttemptDiagnostics, "provider" | "keyless" | "tier" | "keyIndex">
 
 function parseProviderKeys(value: unknown, label: string) {
-  const keys = new Map<string, ProviderKey>()
+  const keys = new Map<
+    string,
+    Omit<ProviderKey, "key"> & { key: string | ((signal: AbortSignal) => Promise<string>) }
+  >()
   let keyless: Omit<ProviderKey, "key"> | undefined
   const items = (Array.isArray(value) ? value : value === undefined ? [] : [value]).flatMap((item) =>
     typeof item === "string"
-      ? item
-          .split(STRING_LIST_SEPARATOR)
-          .filter(Boolean)
-          .map((token) => {
-            const separator = token.indexOf("::")
-            const key = token.slice(separator + 2)
-            return separator > 0 && key ? { key, tier: token.slice(0, separator) } : { key: token }
-          })
+      ? (item.match(KEY_TOKEN) ?? []).map((token) => {
+          const separator = token.startsWith("{keyring:") ? -1 : token.indexOf("::")
+          const key = token.slice(separator + 2)
+          return separator > 0 && key ? { key, tier: token.slice(0, separator) } : { key: token }
+        })
       : [item],
   )
   for (const item of items) {
@@ -48,7 +49,34 @@ function parseProviderKeys(value: unknown, label: string) {
       ...(typeof weight === "number" && Number.isFinite(weight) ? { weight } : {}),
     }
     if (key === "keyless") keyless ??= metadata
-    else if (!keys.has(key)) keys.set(key, { key, ...metadata })
+    else if (!keys.has(key)) {
+      if (!key.startsWith("{keyring:")) {
+        keys.set(key, { key, ...metadata })
+        continue
+      }
+      const match = KEYRING_REFERENCE.exec(key)
+      const service = match?.[2] === undefined ? "web-rotate-core" : match[1]?.trim()
+      const account = (match?.[2] ?? match?.[1])?.trim()
+      if (!service || !account) throw new RotateConfigError(`Invalid ${label} keyring placeholder`)
+      const read = async (signal: AbortSignal) => {
+        signal.throwIfAborted()
+        const { AsyncEntry } = await import("@napi-rs/keyring").catch(() => {
+          throw new Error("System credential store requires @napi-rs/keyring")
+        })
+        signal.throwIfAborted()
+        let secret: string | null
+        try {
+          const item = new AsyncEntry(service, account)
+          secret = await item.getPassword(signal)
+        } catch {
+          signal.throwIfAborted()
+          throw new Error("Cannot read system credential store")
+        }
+        if (!secret?.trim()) throw new Error("System credential missing or empty")
+        return secret
+      }
+      keys.set(key, { key: read, ...metadata })
+    }
   }
   return { keys: [...keys.values()], keyless }
 }
@@ -120,7 +148,8 @@ export function resolveRoutes<P extends Provider<unknown>>(
     const keyless =
       provider.keyless &&
       (entry.keyless ||
-        (!entry.credentials.length &&
+        (!entry.keys.some(({ key }) => typeof key === "function") &&
+          !entry.credentials.length &&
           !(entry.keys.length && (provider.id === "mcp" || provider.id.startsWith("mcp:"))))) &&
       (provider.keylessEnabled?.(entry.settings, globals) ?? true)
         ? [{ key: undefined, keyIndex: undefined, ...entry.keyless }]

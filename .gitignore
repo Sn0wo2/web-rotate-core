@@ -1,3 +1,5 @@
+/build/
+*.sqlite
 
 .idea/
 .vscode/
@@ -89,6 +91,9 @@ out
 dist
 .output
 
+# NitroJS
+.nitro/
+
 # Gatsby files
 .cache/
 # Comment in the public line in if your project uses Gatsby and not Next.js
@@ -151,29 +156,15 @@ vite.config.ts.timestamp-*
 # Astro generated types
 .astro/
 
-# Turbo Repo
+# Turbo Repo (https://turborepo.dev/)
 .turbo
 
-# database
-*.sqlite
+# Nx (https://nx.dev/)
+.nx/cache
+.nx/workspace-data
+.nx/migrate-runs
 
-# package-json
-package-json.lock
-
-# bun deploy file
 node_modules.bun
-
-# TypeScript v1 declaration files
-typings/
-
-# Microbundle cache
-.rpt2_cache/
-.rts2_cache_cjs/
-.rts2_cache_es/
-.rts2_cache_umd/
-
-/build/
-
 benchmark/out/
 .codegraph/
 nul
